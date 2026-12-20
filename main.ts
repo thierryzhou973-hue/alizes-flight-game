@@ -3,7 +3,7 @@
  * This script assembles the hand-in directory with the vendored dossier builder,
  * keeping the output deterministic so the grader's two container runs agree.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -18,7 +18,6 @@ if (!existsSync(gameDirectory)) {
   process.exit(1);
 }
 
-rmSync(destination, { recursive: true, force: true });
 mkdirSync(destination, { recursive: true });
 
 let copiedFiles = 0;
