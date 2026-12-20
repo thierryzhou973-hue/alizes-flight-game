@@ -1,71 +1,42 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05070d">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070d18'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23ffb45c' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%232ff0e0'/%3E%3C/svg%3E">
-<title>ALIZÉS v7 — Campagne Ray-Traced</title>
-<meta name="description" content="ALIZÉS v7.0 — une campagne de vol ray-traced en quatre secteurs : anneaux, énergie, portes FPV, coque, trafic. Ray tracing WebGPU avec repli WebGL2.">
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0; height: 100%;
-    background: #05070d;
-    overflow: hidden;
-    font-family: "Inter", "Helvetica Neue", system-ui, -apple-system, sans-serif;
-    color: #eaf4f7;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #stage {
-    position: fixed; inset: 0;
-    display: grid; place-items: center;
-    background: radial-gradient(circle at 50% 45%, #0b1424 0%, #05070d 65%);
-  }
-  .layer {
-    position: absolute;
-    display: block;
-    touch-action: none;
-    outline: none;
-  }
-  /* Visible scene: the WebGL2 canvas, or the WebGPU canvas when ray tracing is on. */
-  #gl, #gpu {
-    box-shadow: 0 30px 120px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.05);
-    border-radius: 2px;
-  }
-  #gpu { display: none; }
-  /* Inactive source canvas stays in the DOM (opacity 0) so WebGL keeps rendering
-     into it when WebGPU copies from it every frame. */
-  #gl.rtosource { opacity: 0; pointer-events: none; box-shadow: none; }
-  #hud { pointer-events: none; }
-  #fallback {
-    position: fixed; inset: 0; display: none;
-    place-items: center; text-align: center; padding: 32px;
-    font-size: 15px; line-height: 1.6; color: #9fb2c4;
-  }
-  #fallback strong { display: block; font-size: 20px; color: #eaf4f7; margin-bottom: 8px; }
-  noscript #fallback { display: grid; }
-  #rotate {
-    display: none; position: fixed; left: 0; right: 0; bottom: 18px;
-    text-align: center; font-size: 13px; letter-spacing: 1.4px;
-    color: rgba(234,244,247,0.72); pointer-events: none;
-  }
-  @media (orientation: portrait) and (max-width: 760px) {
-    #rotate { display: block; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07151b">
+  <meta name="description" content="ALIZÉS — une course aérienne libre dans les canyons de cuivre.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2308151c'/%3E%3Cpath d='M8 36 30 26l26 7-24 5z' fill='%23f4d9ad'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23e99a58' stroke-width='3'/%3E%3C/svg%3E">
+  <title>ALIZÉS — La Traversée</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #061116; }
+    body {
+      display: grid; place-items: center;
+      font-family: "Trebuchet MS", "Avenir Next", system-ui, sans-serif;
+      color: #f5ead5;
+      -webkit-user-select: none; user-select: none;
+      background: radial-gradient(ellipse at 50% 30%, #17333a 0%, #061116 68%);
+    }
+    #frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; }
+    canvas { display: block; width: 100%; height: 100%; background: #07151b; cursor: crosshair; }
+    canvas.dragging { cursor: grabbing; }
+    #hint {
+      position: absolute; left: 50%; bottom: 1.8%; transform: translateX(-50%);
+      color: rgba(240,232,210,.62); font-size: clamp(9px, 1vw, 13px);
+      letter-spacing: .15em; white-space: nowrap; pointer-events: none; opacity: 1;
+      transition: opacity .6s ease;
+    }
+    #hint.hidden { opacity: 0; }
+    noscript { position: fixed; inset: 0; display: grid; place-items: center; background: #061116; color: #f5ead5; padding: 30px; text-align: center; }
+  </style>
 </head>
 <body>
-  <div id="stage">
-    <canvas id="gl" class="layer" width="1280" height="720" aria-label="ALIZÉS v7, jeu de pilotage ray-traced"></canvas>
-    <canvas id="gpu" class="layer" width="1280" height="720" aria-hidden="true"></canvas>
-    <canvas id="hud" class="layer" width="1280" height="720" aria-hidden="true"></canvas>
+  <div id="frame">
+    <canvas id="view" width="1280" height="720" aria-label="ALIZÉS, course aérienne dans les canyons"></canvas>
+    <div id="hint">MAINTENIR + GLISSER POUR INCLINER · MOLETTE : GAZ · M : SON</div>
   </div>
-  <div id="rotate">TOURNE TON TÉLÉPHONE POUR PILOTER À L’HORIZONTALE</div>
-  <noscript>
-    <div id="fallback"><div><strong>JavaScript requis</strong>ALIZÉS v7 tourne entièrement dans le navigateur.</div></div>
-  </noscript>
-  <script type="module" src="./src/main.js"></script>
+  <noscript>JavaScript est nécessaire pour piloter ALIZÉS.</noscript>
+  <script type="module" src="./src/game.js"></script>
 </body>
 </html>
