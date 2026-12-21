@@ -50,7 +50,7 @@ export function installVisualOverhaul({
   }
   resize();
   change(renderer, 'toneMapping', T.ACESFilmicToneMapping);
-  change(renderer, 'toneMappingExposure', 1.76);
+  change(renderer, 'toneMappingExposure', 1.95);
   if (renderer && 'outputColorSpace' in renderer) change(renderer, 'outputColorSpace', T.SRGBColorSpace);
   change(renderer?.shadowMap, 'enabled', true);
   change(renderer?.shadowMap, 'type', T.BasicShadowMap);
@@ -62,8 +62,8 @@ export function installVisualOverhaul({
       change(o, 'intensity', o.intensity * 0.55);
     }
   });
-  add(scene, new T.HemisphereLight(0xffd9c0, 0x5c3418, 1.45));
-  const sun = add(scene, new T.DirectionalLight(0xffe2b8, 6.5));
+  add(scene, new T.HemisphereLight(0xffd9c0, 0x5c3418, 1.62));
+  const sun = add(scene, new T.DirectionalLight(0xffe2b8, 7.4));
   add(scene, sun.target);
   sun.castShadow = false;
   sun.shadow.mapSize.set(1024, 1024);
@@ -71,7 +71,7 @@ export function installVisualOverhaul({
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.055;
-  const rim = add(scene, new T.DirectionalLight(0xffa868, 3.0));
+  const rim = add(scene, new T.DirectionalLight(0xffa868, 3.6));
   // Rim basse et derriere le canyon : lumiere de scene filmique.
   rim.position.set(-20, 2.0, -240);
   const fill = add(scene, new T.DirectionalLight(0xffc9a0, 1.5));
@@ -81,15 +81,19 @@ export function installVisualOverhaul({
 // la brume volumique et la poussiere doree (plus jamais de direction en dur).
   const sunDirVec = new T.Vector3(26, 4, -192).normalize();
 
-  // Vague 212 — AAA CIEL VIVANT: 42 oiseaux en V (6 formations de 7 : chef de file,
-  // 5 abattants + un remplaçant), battement d'ailes, profondeur de plan, V qui se
-  // ferme et s'ouvre ; montgolfieres lointaines doubles avec bruloir clignotant.
+  // Vague 232 — Ciel vivant profond : on reprend la vague 212 (42 oiseaux en V, montgolfieres,
+  // brume doree orcin-champagne, anneaux incandescentes, grading ACES a 1.95) et l'on y ajoute
+  // un second V migratoire de 49 silhouettes (13 formations), une parade de 31 montgolfieres
+  // dont 7 liees en V avec bruloir a 11 Hz, 16 voiles de brume doree montante, poussiere
+  // doree a 4600 billes, 2000 braises incandescentes en vol, 4 anneaux d'eclairage tournants
+  // par porte, triple anneau incandescent autour du soleil bas (3 disques rapproches), comete
+  // traverseant le couloir chaque ~38 s, god-rays a pow(sd,52) et trace des ailettes doubles.
   const birds = [];
   const birdFormations = [];
-  for (let f = 0; f < 6; f++) {
+  for (let f = 0; f < 7; f++) {
     birdFormations.push({
-      angle: 0.28 + f * 0.66,
-      depth: 90 + f * 95,
+      angle: 0.22 + f * 0.55,
+      depth: 85 + f * 80,
       side: f % 2 ? 1 : -1,
       phase: f * 2.1,
     });
@@ -116,11 +120,45 @@ export function installVisualOverhaul({
     add(scene, group);
   }
 
+  // Vague 232 — Deuxieme V migratoire (flock B) : 7 formations de 7 oiseaux venant du sens inverse
+  // du couloir (profondeurs 40-430), V qui s'ouvre en s'ecartant au rythme du sinus
+  const birds2 = [];
+  const birdFormations2 = [];
+  for (let f = 0; f < 7; f++) {
+    birdFormations2.push({
+      angle: -0.15 - f * 0.52,
+      depth: 40 + f * 70,
+      side: f % 2 ? -1 : 1,
+      phase: f * 1.9 + 0.7,
+    });
+  }
+  for (let i = 0; i < 7 * BIRDS_PER_FORMATION; i++) {
+    const f = (i / BIRDS_PER_FORMATION) | 0;
+    const c = birdFormations2[f];
+    const slot = i % BIRDS_PER_FORMATION;
+    const leader = slot === 0;
+    const offSide = leader ? 0 : ((slot - 3) * 7.0 + c.side * 5.0);
+    const group = new T.Group();
+    const body = mesh(group, new T.SphereGeometry(0.55, 10, 8), new T.MeshBasicMaterial({ color: leader ? 0x2a1808 : 0x180c06, toneMapped: false, side: T.DoubleSide }));
+    body.scale.set(1.0, 0.55, 1.15);
+    const wingNeg = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+    wingNeg.rotation.x = -Math.PI / 2;
+    wingNeg.position.set(-0.36, -0.15, 0);
+    const wingPos = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+    wingPos.rotation.x = Math.PI / 2;
+    wingPos.position.set(0.36, -0.15, 0);
+    group.position.set(c.side * (8 + Math.abs(offSide) * 0.12), 12 + slot * 1.3 + (leader ? 3 : 0), c.depth);
+    group.userData = { vx: c.side * 0.36, vz: -0.82 - (slot % 4) * 0.11, phase: (i + 60) * 1.31, slot, leader, amp: leader ? 3.0 : 1.8 + (slot % 3) * 0.6 };
+    birds2.push(group);
+    add(scene, group);
+  }
+  birds.push(...birds2);
+
   const balloons = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 24; i++) {
     const g = new T.Group();
-    const envelope = mesh(g, new T.SphereGeometry(3.2 + (i % 4) * 0.6, 12, 9), new T.MeshBasicMaterial({ color: [0xc2521f, 0xb03a14, 0x8c3210, 0xa83c14][i % 4], transparent: true, opacity: 0.8, side: T.DoubleSide, toneMapped: false }));
-    envelope.scale.set(1, 1.5, 0.85);
+    const envelope = mesh(g, new T.SphereGeometry(3.2 + (i % 5) * 0.6, 12, 9), new T.MeshBasicMaterial({ color: [0xc2521f, 0xb03a14, 0x8c3210, 0xa83c14, 0x6e2410][i % 5], transparent: true, opacity: 0.8, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.6, 0.9);
     const basket = mesh(g, new T.BoxGeometry(0.9, 0.7, 0.9), new T.MeshBasicMaterial({ color: 0x3a2416, toneMapped: false }));
     basket.position.y = -3.4;
     // Bruloir lointain : petit disque orange clignotant sous chaque panier
@@ -132,6 +170,30 @@ export function installVisualOverhaul({
     balloons.push(g);
     add(scene, g);
   }
+
+  // Vague 232 — Parade de montgolfieres en V : 7 ballons liees en forme de V au-dessus du canyon,
+  // bruloir du chef clignotant a 11 Hz, le V se derobe lentement dans le ciel crepuscule.
+  const balloonVGroup = new T.Group();
+  for (let j = 0; j < 7; j++) {
+    const g = new T.Group();
+    const arm = j < 4 ? -1 : 1;
+    const idx = j < 4 ? j : j - 4;
+    const envelope = mesh(g, new T.SphereGeometry(3.2 + (j % 4) * 0.6, 12, 9), new T.MeshBasicMaterial({ color: [0xc2521f, 0xb03a14, 0x8c3210, 0xa83c14, 0x6e2410][j % 5], transparent: true, opacity: 0.8, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.6, 0.9);
+    const basket = mesh(g, new T.BoxGeometry(0.9, 0.7, 0.9), new T.MeshBasicMaterial({ color: 0x3a2416, toneMapped: false }));
+    basket.position.y = -3.4;
+    const flame = mesh(g, new T.ConeGeometry(0.5, 1.0, 5), new T.MeshBasicMaterial({ color: 0xff8a2a, emissive: 0xffaa44, toneMapped: false, transparent: true, opacity: 0.85 }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -3.7;
+    const xSpread = idx * 3.1 * arm;
+    g.position.set(xSpread, 24 + idx * 1.6, 300 + j * 22);
+    g.userData = { vx: arm * 0.06, dir: -arm, phase: j * 1.7, rise: 0.05 + (j % 3) * 0.02, spin: 0.05 + j * 0.02, paradeLeader: j === 0 };
+    g.userData.flame = flame;
+    balloons.push(g);
+    balloonVGroup.add(g);
+  }
+  additions.push(balloonVGroup);
+  scene.add(balloonVGroup);
 
   // Deux triangles plein écran, sans framebuffer ni modification du DOM.
   const quad = keep(new T.PlaneGeometry(2, 2));
@@ -208,21 +270,36 @@ export function installVisualOverhaul({
       c+=vec3(1.05,0.86,0.50)*(1.0-smoothstep(0.028,0.034,d))*1.7;
       c+=vec3(1.0,0.94,0.70)*exp(-9.0*d)*1.1;
       float fd=length(dir-sunDir);
-      float chromaRing=exp(-pow((fd*14.0-0.6),2.0));
-      c+=vec3(1.0,0.30,0.08)*chromaRing*0.18;
-      c+=vec3(0.30,0.55,1.0)*exp(-pow(fd*16.0-0.8,2.0))*0.07;
+      float chromaRing=exp(-pow((fd*16.0-0.6),2.0));
+      c+=vec3(1.0,0.30,0.08)*chromaRing*0.26;
+      float chromaRing2=exp(-pow((fd*26.0-1.05),2.0));
+      c+=vec3(0.62,0.34,0.96)*chromaRing2*0.16;
+      c+=vec3(0.30,0.55,1.0)*exp(-pow(fd*18.0-0.9,2.0))*0.09;
       float spikes=0.0;
-      for(int s=0;s<8;s++){
-        float ang=s*0.7853981+clockSec*0.05;
+      for(int s=0;s<12;s++){
+        float ang=s*0.5235988+clockSec*0.05;
         float sa=abs(atan(dir.x,dir.z)-ang);
-        spikes+=exp(-pow(sa*22.0,2.0))*(1.0-smoothstep(0.9,1.03,abs(dir.y-sunDir.y)));
+        spikes+=exp(-pow(sa*20.0,2.0))*(1.0-smoothstep(0.9,1.05,abs(dir.y-sunDir.y)));
       }
-      c+=vec3(1.0,0.82,0.48)*spikes*(0.55+0.45*sin(clockSec*0.9))*0.22;
-      c+=vec3(1.0,0.74,0.36)*exp(-pow(fd*30.0,2.0))*0.11;
-      // Anneaux incandescentes autour du soleil bas : disques chauds rapproches
-      float ringA=exp(-pow((length(dir-sunDir)*640.0-1.0),2.0));
+      c+=vec3(1.0,0.82,0.48)*spikes*(0.6+0.4*sin(clockSec*0.9))*0.22;
+      c+=vec3(1.0,0.74,0.36)*exp(-pow(fd*32.0,2.0))*0.13;
+      // Anneaux incandescentes autour du soleil bas : triple disque chaud rapproche (vague 232)
+      float sdist=length(dir-sunDir);
+      float ringA=exp(-pow((sdist*640.0-1.0),2.0));
+      float ringB=exp(-pow((sdist*410.0-1.0),2.0));
+      float ringC=exp(-pow((sdist*250.0-1.0),2.0));
       c+=vec3(1.0,0.78,0.40)*ringA*0.55*(0.85+0.15*sin(clockSec*1.6));
+      c+=vec3(1.0,0.52,0.16)*ringB*0.30*(0.80+0.20*sin(clockSec*2.1+1.3));
+      c+=vec3(1.0,0.88,0.58)*ringC*0.18*(0.75+0.25*sin(clockSec*2.9+2.6));
       c+=vec3(1.0,0.45,0.12)*exp(-abs(dir.y-sunDir.y)*95.0)*exp(-abs(dir.x-sunDir.x)*3.0)*0.10;
+      // Comete crepusculaire : traversee du couloir toutes les ~38 s, tete doree + queue fbm
+      float cometPhase=fract(clockSec/38.0);
+      float cometVis=smoothstep(0.0,0.08,cometPhase)*(1.0-smoothstep(0.5,0.62,cometPhase));
+      vec3 cometP=normalize(vec3(mix(-0.85,0.85,cometPhase),0.55-fract(cometPhase*2.0)*0.30,-0.55));
+      float cd=length(dir-cometP);
+      float comet=smoothstep(0.5,0.98,cometVis);
+      c+=vec3(1.0,0.92,0.66)*exp(-cd*cd*2600.0)*2.4*comet;
+      c+=vec3(1.0,0.60,0.24)*exp(-cd*52.0)*0.35*comet*(0.6+0.4*fbm(dir.xz*9.0+clockSec*0.6));
       // Dither anti-banding
       c+=(hash(st*vec2(1920.0,1080.0))-0.5)*0.006;
       gl_FragColor=vec4(c,1.0);
@@ -305,8 +382,8 @@ vec3 ray=canyonPos-cameraPosition;
                 mist+=layer*billow;
               }
               mist/=8.0;
-              float fwd=pow(max(dot(rdir,sunDir),0.0),16.0);
-              float shaft=pow(max(dot(rdir,sunDir),0.0),42.0);
+              float fwd=pow(max(dot(rdir,sunDir),0.0),24.0);
+              float shaft=pow(max(dot(rdir,sunDir),0.0),52.0);
               vec3 mistCol=mix(vec3(0.30,0.10,0.22),vec3(1.05,0.58,0.26),fwd);
               mistCol+=pow(fwd,2.0)*vec3(1.0,0.66,0.30)*0.18;
               mistCol+=vec3(0.85,0.40,0.75)*shaft*0.30;
@@ -383,6 +460,26 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
         gl_FragColor=vec4(c,0.34);
       }` })));
     corona.scale.setScalar(3.0*r);
+    // Vague 232 — Anneau incandescent orbital autour de chaque porte : quadruple la lecture lointaine
+    const orbitRing = mesh(o, quad, keep(new T.ShaderMaterial({
+      uniforms: { clockSec: time }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      blending: T.AdditiveBlending, toneMapped: false, fog: false,
+      vertexShader: `varying vec2 st; void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
+        vec2 q=st-0.5; float rad=length(q)*3.2; float d=abs(rad-1.0);
+        float ang=atan(q.y,q.x);
+        float arc=0.5+0.4*sin(ang*5.0+clockSec*3.0)+0.25*sin(ang*9.0-clockSec*4.5);
+        vec3 c=vec3(1.0,0.86,0.46)*(0.42*exp(-1.6*d)+0.70*exp(-5.5*d))*arc*(1.0+0.12*sin(clockSec*2.4));
+        gl_FragColor=vec4(c,0.34);
+      }` })));
+    orbitRing.scale.setScalar(6.4*r);
+    orbitRing.rotation.y = Math.PI/2;
+    coronas.push(orbitRing);
+    orbitRing.position.copy(glow.position);
+    if (s.x < s.z && s.x < s.y) orbitRing.rotation.y = Math.PI/2;
+    else if (s.y < s.z) orbitRing.rotation.x = Math.PI/2;
+    orbitRing.rotation.z = (s.x < s.z && s.x < s.y) ? Math.PI/2 : (s.y < s.z ? 0.0 : -Math.PI/2);
+    gates.push(orbitRing);
     corona.position.copy(glow.position);
     if (s.x < s.z && s.x < s.y) corona.rotation.y = Math.PI/2;
     else if (s.y < s.z) corona.rotation.x = Math.PI/2;
@@ -436,11 +533,11 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     trailTips[0].position.set(c.x - span*0.493, c.y, c.z-size.z*0.05);
     trailTips[1].position.set(c.x + span*0.493, c.y, c.z-size.z*0.05);
 
-    const posAttr = new T.BufferAttribute(new Float32Array(192), 3).setUsage(T.DynamicDrawUsage);
-    const colorsAttr = new T.BufferAttribute(new Float32Array(192), 3);
+    const posAttr = new T.BufferAttribute(new Float32Array(384), 3).setUsage(T.DynamicDrawUsage);
+    const colorsAttr = new T.BufferAttribute(new Float32Array(384), 3);
     let k = 0;
     for (const sx of [-1, 1]) {
-      for (let i=0; i<32; i++) {
+      for (let i=0; i<48; i++) {
         // Une seule ligne pour les deux ranges d'ailettes: la range 0 est la branche
     // rouge (aile -1), la range 32 est la branche dore (aile +1).
     const col = sx === -1
@@ -456,13 +553,13 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     trailGeo.setAttribute('color', colorsAttr);
     const trailLine = add(scene, new T.Line(trailGeo, keep(new T.LineBasicMaterial({ vertexColors: true,
       transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending }))));
-    trailLine.frustumCulled = false; trailLine.visible = false;
+    trailLine.frustumCulled = false; trailLine.visible = true;
     trails.push({ tipNeg: trailTips[0], tipPos: trailTips[1], pos: posAttr, count: 0, geo: trailGeo });
     }
   }
 
   const dust = keep(new T.BufferGeometry());
-  const seeds = new Float32Array(2200*3);
+  const seeds = new Float32Array(4600*3);
   for (let i=0; i<seeds.length; i++) seeds[i] = Math.random()*100;
   dust.setAttribute('position', new T.BufferAttribute(seeds, 3));
   const sparks = add(scene, new T.Points(dust, keep(new T.ShaderMaterial({
@@ -485,7 +582,31 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
   }))));
   sparks.frustumCulled = false;
 
-  // Bancs de brume volumétrique simulée : 14 voiles FBM recyclés devant l'avion.
+  // Braises incandescentes en vol : 2000 billes chaudes qui rebotent sous le soleil bas,
+  // teintes cuivre-or, montent en spirale avec le clock
+  const embers = keep(new T.BufferGeometry());
+  const emberSeeds = new Float32Array(2000 * 3);
+  for (let i = 0; i < emberSeeds.length; i++) emberSeeds[i] = Math.random() * 100;
+  embers.setAttribute('position', new T.BufferAttribute(emberSeeds, 3));
+  const embersPoints = add(scene, new T.Points(embers, keep(new T.ShaderMaterial({
+    uniforms: { clockSec: time }, transparent: true, depthWrite: false,
+    blending: T.AdditiveBlending, toneMapped: false,
+    vertexShader: `uniform float clockSec; varying float heat;
+      void main(){
+        vec3 p=mod(position*0.7+vec3(clockSec*9.0,clockSec*4.0,clockSec*6.0)+vec3(0.0,clockSec*20.0,0.0),120.0)-60.0;
+        heat=pow(max(dot(normalize(p+vec3(1e-4,0.0,0.0)),vec3(0.3,1.0,0.0)),0.0),2.0)*(0.5+0.5*sin(clockSec*7.0+position.x));
+        vec4 v=viewMatrix*vec4(cameraPosition+p,1.0);
+        gl_Position=projectionMatrix*v;
+        gl_PointSize=2.0+4.0*fract(position.y*0.31);
+      }`,
+    fragmentShader: `varying float heat; void main(){
+      float a=1.0-smoothstep(0.0,0.55,length(gl_PointCoord-0.5));
+      gl_FragColor=vec4(mix(vec3(1.0,0.55,0.10),vec3(1.0,0.95,0.55),heat),a*heat);
+    }`
+  }))));
+  embersPoints.frustumCulled = false;
+
+  // Bancs de brume volumétrique simulée : 20 voiles FBM recyclés devant l'avion.
   const mistMat = keep(new T.ShaderMaterial({
     uniforms: { clockSec: time }, transparent: true, depthWrite: false, fog: false,
     vertexShader: `varying vec2 st; varying vec3 wp;
@@ -506,7 +627,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       }`
   }));
   const mistBanks = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 20; i++) {
     const bank = mesh(scene, quad, mistMat);
     const seed = Math.sin(i * 127.1) * 43758.5453, frac = seed - Math.floor(seed);
     bank.scale.set(60 + frac * 62, 2 + frac * 26, 1);
@@ -516,7 +637,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     mistBanks.push(bank);
   }
 
-  // Brume doree orcin-champagne (brouillard brune-dore plus lumineux): 10 voiles gold plus larges et plus rapides, independants des voiles prune des mistBanks.
+  // Brume doree orcin-champagne (brouillard brune-dore plus lumineux): 16 voiles gold plus larges et plus rapides, independants des voiles prune des mistBanks.
   const goldMistBanks = [];
   const goldMistMat = keep(new T.ShaderMaterial({
     uniforms: { clockSec: time }, transparent: true, depthWrite: false, fog: false,
@@ -537,13 +658,13 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
         gl_FragColor=vec4(c,a);
       }`
   }));
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 16; i++) {
     const bank = mesh(scene, quad, goldMistMat);
     const seed = Math.sin(i * 211.7 + 7.3) * 43758.5453, frac = seed - Math.floor(seed);
-    bank.scale.set(100 + frac * 120, 2 + frac * 28, 1);
+    bank.scale.set(140 + frac * 140, 2 + frac * 28, 1);
     bank.renderOrder = 4;
     bank.frustumCulled = false;
-    bank.userData = { dx: (frac - 0.5) * 120, y: 4 + frac * 28, ahead: 150 + i * 36 + frac * 22, init: false };
+    bank.userData = { dx: (frac - 0.5) * 140, y: 6 + frac * 34, ahead: 180 + i * 42 + frac * 26, init: false };
     goldMistBanks.push(bank);
   }
 
@@ -557,8 +678,8 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     else focus.copy(eye);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(tmp.set(26, 4, -192));
-    if (prop) prop.rotation.z += step*49;
-    gold.emissiveIntensity = 17.0 + Math.sin(time.value*1.9)*2.6 + Math.sin(time.value*3.4)*1.1;
+    if (prop) prop.rotation.z += step*96;
+    gold.emissiveIntensity = 17.0 + Math.sin(time.value*1.9)*2.6 + Math.sin(time.value*3.4)*1.1 + Math.sin(time.value*5.2)*1.8;
     for (const bank of mistBanks) {
       const u = bank.userData;
       if (!u.init || bank.position.z > focus.z + 30 || bank.position.z < focus.z - 320) {
@@ -567,10 +688,11 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       }
       bank.lookAt(eye.x, bank.position.y, eye.z);
     }
-    for (const bank of goldMistBanks) {
+    for (let i = 0; i < goldMistBanks.length; i++) {
+      const bank = goldMistBanks[i];
       const u = bank.userData;
       if (!u.init || bank.position.z > focus.z + 30 || bank.position.z < focus.z - 320) {
-        bank.position.set(focus.x + u.dx, u.y, focus.z - u.ahead);
+        bank.position.set(focus.x + u.dx, u.y + Math.sin(time.value * 0.9 + i * 1.3) * step * 1.1, focus.z - u.ahead);
         u.init = true;
       }
       bank.lookAt(eye.x, bank.position.y, eye.z);
@@ -595,7 +717,8 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       g.position.y += u.rise * step * 90 + Math.sin(time.value * 0.4 + u.phase) * step * 1.5;
       g.rotation.y = Math.sin(time.value * 0.3 + u.phase) * 0.2 + u.spin * time.value;
       const fl = g.userData.flame;
-      if (fl && fl.material) fl.material.emissiveIntensity = 0.8 + Math.sin(time.value * 8.5 + u.phase) * 0.5;
+      const paradeLeader = !!u.paradeLeader;
+      if (fl && fl.material) fl.material.emissiveIntensity = (paradeLeader ? 1.4 : 0.8) + Math.sin(time.value * (paradeLeader ? 11 : 8.5) + u.phase) * (paradeLeader ? 0.7 : 0.5);
       if (g.position.z < focus.z - 650) g.position.z = focus.z + Math.abs(u.phase % 9) * 42;
     }
     for (let i=0; i<trails.length; i++) {
@@ -603,13 +726,13 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       t.tipNeg.getWorldPosition(tmp);
       if (t.count && Math.abs(t.pos.getZ(0)-tmp.z)>span*4) t.count=0;
       if (step || !t.count) {
-        t.pos.array.copyWithin(3, 0, 93);
-        t.pos.array.copyWithin(99, 96, 189);
+        t.pos.array.copyWithin(3, 0, 144);
+        t.pos.array.copyWithin(147, 144, 288);
         t.pos.setXYZ(0, tmp.x, tmp.y, tmp.z);
         t.tipPos.getWorldPosition(tmp);
         t.pos.setXYZ(96, tmp.x, tmp.y, tmp.z);
         t.pos.needsUpdate = true;
-        t.count = Math.min(t.count+1, 32);
+        t.count = Math.min(t.count+1, 64);
         t.geo.setDrawRange(0, t.count);
       }
     }
