@@ -2,7 +2,10 @@
 // and a pair of side offsets used by the renderer. No textures or external data.
 
 export const TAU = Math.PI * 2;
-export const WORLD_LENGTH = 15500;
+// v2.0 — deux secteurs supplementaires (A05/A06) : le monde passe de 15 500 a
+// 22 300 unites. Tout le rendu (murs, sol, anneaux) derive de WORLD_LENGTH et
+// SECTORS.length : aucun autre changement de geometrie necessaire.
+export const WORLD_LENGTH = 22300;
 export const COURSE_STEP = 25;
 export const HALF_VIEW = Math.PI / 3;
 
@@ -76,10 +79,26 @@ export const SECTORS = [
   {
     name: 'LAME DU SOLEIL',
     subtitle: 'Dernier passage. Pas de seconde chance.',
-    start: 11700, end: WORLD_LENGTH, rings: 12, radius: 75,
+    start: 11700, end: 15500, rings: 12, radius: 75,
     sky: '#070f1e', haze: '#4c4a63', sun: '#a8c4ff',
     left: ['#2a202e', '#3e2c3c', '#563c4c'], right: ['#221a2a', '#332536', '#47344a'],
     floor: ['#5c443e', '#4c3836', '#3e2f30'], seed: 222, wind: 18, mist: .72, pinch: .44, pillars: .72,
+  },
+  {
+    name: 'CATHÉDRALE D’OR',
+    subtitle: 'Le vent chante entre les piliers. Écoute, puis plonge.',
+    start: 15500, end: 18900, rings: 13, radius: 70,
+    sky: '#1a0e26', haze: '#9a6a52', sun: '#ffd08a',
+    left: ['#3a2030', '#5a3444', '#7d4f5c'], right: ['#2e1a28', '#4c2c3c', '#6a424f'],
+    floor: ['#8a5a48', '#74493c', '#5d3a32'], seed: 318, wind: 20, mist: .80, pinch: .50, pillars: .80,
+  },
+  {
+    name: 'LE DERNIER FEU',
+    subtitle: 'Plus de vent, plus de silence. Le feu te juge.',
+    start: 18900, end: WORLD_LENGTH, rings: 14, radius: 64,
+    sky: '#0a0614', haze: '#6a4a7a', sun: '#e0d0ff',
+    left: ['#241428', '#3a2240', '#523058'], right: ['#1c1020', '#2f1b36', '#45284c'],
+    floor: ['#4a3438', '#3c2a30', '#302128'], seed: 404, wind: 23, mist: .88, pinch: .56, pillars: .88,
   },
 ];
 
@@ -372,7 +391,8 @@ export function makeCoursePoints() {
       });
     }
   }
-  rings.push({ x: centerX(WORLD_LENGTH - 160), y: floorY(WORLD_LENGTH - 160) + 42, z: WORLD_LENGTH - 160, sector: 3, radius: 104, finish: true });
+  rings.push({ x: centerX(WORLD_LENGTH - 160), y: floorY(WORLD_LENGTH - 160) + 42,
+    z: WORLD_LENGTH - 160, sector: SECTORS.length - 1, radius: 104, finish: true });
   return rings;
 }
 

@@ -1,4 +1,5 @@
 // ALIZÉS — Refonte visuelle du canyon
+import { installeCinematic } from './cinematic.js';
 // À ADAPTER au chemin vendored déjà utilisé par src/renderer.js :
 // import * as THREE from './CHEMIN_LOCAL/three.module.js';
 // Import dans renderer.js uniquement : le module reçoit THREE par injection.
@@ -457,6 +458,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
   function dispose() {
     if (dead) return;
     dead = true;
+    cinematic?.dispose?.();
     for (const obj of additions) obj.parent?.remove(obj);
     for (let i=undo.length-1; i>=0; i--) undo[i]();
     for (const resource of own) resource.dispose();
@@ -464,6 +466,20 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     own.clear();
     undo.length = additions.length = gates.length = trails.length = mistBanks.length = 0;
   }
+  // v2.0 — ray-marching cinématique optionnel (?cinematic=1). Désactivé par
+  // défaut : le rendu validé reste inchangé. Gardé derrière try/catch — un
+  // shader refusé par un GPU ne doit jamais casser le jeu.
+  let cinematic = null;
+  try {
+    if (typeof location !== 'undefined' &&
+        new URLSearchParams(location.search).get('cinematic') === '1') {
+      cinematic = installeCinematic({
+        THREE: T, scene, renderer, resolution, time, sunDir: sunDirVec,
+      });
+    }
+  } catch (e) {
+    cinematic = null;
+  }
   update();
-  return { update, resize, dispose };
+  return { update, resize, dispose, cinematic };
 }

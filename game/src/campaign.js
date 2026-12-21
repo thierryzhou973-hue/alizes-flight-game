@@ -47,6 +47,16 @@ const PATTERNS = [
    [.68, 36, 'R'], [-.72, 52, 'R'], [.76, 66, 'B'], [-.64, 22, 'D'],
    [.60, 48, 'R'], [-.70, 64, 'R'], [.72, 28, 'B'], [-.56, 44, 'D'],
    [.48, 56, 'R']],
+  // A05 cathédrale: montées gothiques, portes fréquentes, bonus suspendus.
+  [[.50, 74, 'R'], [-.56, 32, 'R'], [.66, 78, 'B'], [-.48, 58, 'D'],
+   [.58, 40, 'R'], [-.64, 80, 'R'], [.70, 30, 'B'], [-.54, 66, 'D'],
+   [.62, 52, 'R'], [-.68, 76, 'R'], [.72, 36, 'B'], [-.50, 60, 'D'],
+   [.56, 44, 'R'], [-.60, 70, 'R']],
+  // A06 dernier feu: alternance extrême, quatre portes, trois bonus au fil.
+  [[.68, 62, 'R'], [-.72, 34, 'R'], [.78, 24, 'B'], [-.66, 74, 'D'],
+   [.70, 40, 'R'], [-.76, 56, 'R'], [.80, 70, 'B'], [-.68, 28, 'D'],
+   [.74, 50, 'R'], [-.78, 66, 'R'], [.76, 32, 'B'], [-.70, 46, 'D'],
+   [.66, 60, 'R'], [-.74, 38, 'D'], [.58, 54, 'R']],
 ];
 
 // Signatures visuelles distinctes par niveau : couleur propre pour anneaux requis,
@@ -58,6 +68,8 @@ export const LEVEL_SIGNETS = [
   { code: 'A02', ring: '#ff5d54', bonus: '#ff1f1f', door: '#ffb347', tag: '#ffd3d3', lampScale: 1.35 }, // dents rouges
   { code: 'A03', ring: '#6fd6ff', bonus: '#2ea6ff', door: '#a8ecff', tag: '#d4f6ff', lampScale: 1.75 }, // mirosier de sel
   { code: 'A04', ring: '#c99bff', bonus: '#ff4dd2', door: '#ffd6ff', tag: '#f1d9ff', lampScale: 2.20 }, // lame du soleil nocturne
+  { code: 'A05', ring: '#ffd98a', bonus: '#ff8a5c', door: '#ffe0a8', tag: '#fff0d0', lampScale: 2.55 }, // cathédrale d'or
+  { code: 'A06', ring: '#dcc6ff', bonus: '#ff7ae0', door: '#eadcff', tag: '#f6ecff', lampScale: 2.90 }, // dernier feu
 ];
 
 // Spectacle requis : grossissement qui monte avec la difficulté du niveau pour que
@@ -69,6 +81,8 @@ export const SPECTACLES = [
   { big: 1.15, mid: 1.05, beacon: 2.3, bigHalo: 1.44, lamp: 1.35 }, // A02 dents verticales
   { big: 1.42, mid: 1.18, beacon: 1.55, bigHalo: 1.62, lamp: 1.75 }, // A03 rasant de sel
   { big: 1.66, mid: 1.42, beacon: 0.95, bigHalo: 2.00, lamp: 2.20 }, // A04 spirale serrée
+  { big: 1.82, mid: 1.55, beacon: 0.80, bigHalo: 2.20, lamp: 2.55 }, // A05 cathédrale d'or
+  { big: 2.00, mid: 1.70, beacon: 0.65, bigHalo: 2.40, lamp: 2.90 }, // A06 dernier feu
 ];
 
 export function sigFor(code) {
@@ -108,6 +122,20 @@ export const LEVELS = [
     target: 10, bonus: 3, seconds: 38, par: 31, wind: 1.08, gust: 2.6, difficulty: 1.0,
     speed: 1.2, passive: 10, ringRadius: [22, 16], bonusRadius: 11, gateRadius: 32,
     closing: { period: 3.0, minScale: 0.3 }, fuel: 72, fuelDrain: 3.2, timePerRing: 0.9,
+  },
+  {
+    id: 5, code: 'A05', name: 'LA CATHÉDRALE D’OR', sector: 4, pattern: 'gothique',
+    brief: 'Piliers dorés, montées vertigineuses, quatre portes. Le vent chante entre les arches.',
+    target: 11, bonus: 3, seconds: 42, par: 34, wind: 1.28, gust: 3.1, difficulty: 1.18,
+    speed: 1.26, passive: 9, ringRadius: [20, 14], bonusRadius: 10, gateRadius: 28,
+    closing: { period: 2.6, minScale: 0.26 }, fuel: 66, fuelDrain: 3.6, timePerRing: 0.8,
+  },
+  {
+    id: 6, code: 'A06', name: 'LE DERNIER FEU', sector: 5, pattern: 'alternance',
+    brief: 'Le feu final. Quatre portes, trois bonus au fil, vent extrême. Aucune seconde chance.',
+    target: 12, bonus: 3, seconds: 44, par: 36, wind: 1.48, gust: 3.6, difficulty: 1.35,
+    speed: 1.32, passive: 8, ringRadius: [18, 12], bonusRadius: 9, gateRadius: 24,
+    closing: { period: 2.2, minScale: 0.22 }, fuel: 60, fuelDrain: 4.0, timePerRing: 0.7,
   },
 ];
 
@@ -303,8 +331,10 @@ export function nextLevel(index) {
 export function auditLevels() {
   const rows = LEVELS.map((level, i) => {
     const pat = PATTERNS[i];
-    const required = pat.filter(([k]) => k !== 'B').length;
-    const bonus = pat.filter(([k]) => k === 'B').length;
+    // Correctif : l'entree est [frac, alt, kind] — le type est le 3e champ.
+    // L'ancien `([k])` lisait `frac` et comptait 0 bonus, rendant l'audit faux.
+    const required = pat.filter(([, , k]) => k !== 'B').length;
+    const bonus = pat.filter(([, , k]) => k === 'B').length;
     const ladder = level.ringRadius[0] > level.ringRadius[1];
     const inset = riskyInset(level);
     const withinBand = inset >= 9 && inset <= level.bonusRadius;
