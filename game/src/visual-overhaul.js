@@ -15,6 +15,8 @@ export function installVisualOverhaul({
   // Vecteurs persistants reutilises partout : ne jamais les recreer a toute minute (gaspi jetable).
   const own = new Set(), undo = [], additions = [];
   const time = { value: 0 }, resolution = { value: new T.Vector2(1280, 720) };
+  const surge = { value: 0 };
+  let lastEventBeat = -1;
   const eye = new T.Vector3(), focus = new T.Vector3(), tmp = new T.Vector3();
   let dead = false;
   function keep(resource) {
@@ -696,6 +698,134 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     add(scene, g);
   }
 
+  // Vague 292 - AAA CIEL VIVANT : vague de murmuration en spiracle (68 oiseaux en 8
+  // formations spirales), double parade de montgolfieres V croisee (18 silhouettes, bruloirs
+  // en chaine a 7 Hz), 18 montgolfieres lointaines de plus (38 lointaines au total), 8 nuages
+  // volumetriques avancees, brume doree 24 voiles, anneaux incandescents doubles tournants
+  // par porte, voile dore final grading ACES et evenements spectaculaires periodiques 22 s.
+  const spiralBirds = [];
+  const SPIRAL_FORMATION_SIZES = [8, 9, 8, 9, 8, 9, 8, 9];
+  for (let f = 0; f < SPIRAL_FORMATION_SIZES.length; f++) {
+    const n = SPIRAL_FORMATION_SIZES[f];
+    for (let slot = 0; slot < n; slot++) {
+      const i = spiralBirds.length;
+      const leader = slot === Math.floor(n / 2);
+      const group = new T.Group();
+      const body = mesh(group, new T.SphereGeometry(0.5, 10, 8), new T.MeshBasicMaterial({ color: leader ? 0x3e2a14 : 0x1c1008, toneMapped: false, side: T.DoubleSide }));
+      body.scale.set(1.0, 0.5, 1.15);
+      const wingNeg = mesh(group, new T.ConeGeometry(0.3, 2.4, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+      wingNeg.rotation.x = -Math.PI / 2;
+      wingNeg.position.set(-0.34, -0.14, 0);
+      const wingPos = mesh(group, new T.ConeGeometry(0.3, 2.4, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+      wingPos.rotation.x = Math.PI / 2;
+      wingPos.position.set(0.34, -0.14, 0);
+      const baseAng = f * (Math.PI / 4) + (slot - (n - 1) / 2) * (Math.PI / n);
+      const baseR = 26 + f * 24;
+      const cz = Math.sin(baseAng) * 16;
+      const cy = 14 + (leader ? 3.4 : 0) + slot * 1.35;
+      group.position.set(Math.cos(baseAng) * baseR + Math.cos(baseAng) * slot * 4.2, cy, 330 + f * 55 + cz);
+      group.userData = {
+        baseAng: baseAng, baseR: baseR, spread: slot * 4.2, cy: cy, cz: cz,
+        baseZ: 330 + f * 55 + cz, phase: i * 1.37 + f * 1.1, slot: slot, leader: leader,
+        amp: leader ? 4.8 : 1.8 + (slot % 3) * 0.55
+      };
+      spiralBirds.push(group);
+      add(scene, group);
+    }
+  }
+
+  // Double parade de montgolfieres V croisee : deux V se croisant (9 + 9 ballons, chaine
+  // de bruloirs a 7 Hz) traverse le ciel crepuscule en sens oppose.
+  const balloonVGroup2 = new T.Group();
+  for (let j = 0; j < 18; j++) {
+    const arm = j < 9 ? -1 : 1;
+    const idx = j < 9 ? j : j - 9;
+    const g = new T.Group();
+    const col = [0xc2521f, 0xb03a14, 0x8c3210, 0xa83c14, 0x6e2410][j % 5];
+    const envelope = mesh(g, new T.SphereGeometry(3.0 + (j % 4) * 0.6, 12, 9), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.6, 0.9);
+    const basket = mesh(g, new T.BoxGeometry(0.9, 0.7, 0.9), new T.MeshBasicMaterial({ color: 0x3a2416, toneMapped: false }));
+    basket.position.y = -3.4;
+    const flame = mesh(g, new T.ConeGeometry(0.5, 1.0, 5), new T.MeshBasicMaterial({ color: 0xff8a2a, emissive: 0xffaa44, toneMapped: false, transparent: true, opacity: 0.85 }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -3.7;
+    const xSpread = idx * 3.3 * arm;
+    g.position.set(xSpread, 22 + idx * 1.7, 360 + (j % 9) * 26);
+    g.userData = { vx: arm * 0.07, dir: -arm, phase: (j + 90) * 1.7, rise: 0.06 + (j % 3) * 0.02, spin: 0.04 + j * 0.015, paradeLeader: j === 0, chainLeader: j === 0 };
+    g.userData.flame = flame;
+    balloons.push(g);
+    balloonVGroup2.add(g);
+  }
+  additions.push(balloonVGroup2);
+  scene.add(balloonVGroup2);
+
+  // Montgolfieres lointaines supplementaires (vague 292) : 18 silhouettes epaisses et
+  // tres profondes, derriere le couloir, pour peupler le second ciel de montgolfieres.
+  const DISTANT_BALLOONS_PLUS = 18;
+  for (let i = 0; i < DISTANT_BALLOONS_PLUS; i++) {
+    const g = new T.Group();
+    const col = [0xb0541e, 0xa14612, 0x8c3a12, 0x7a3010, 0x5f2a0c][i % 5];
+    const envelope = mesh(g, new T.SphereGeometry(1.0 + (i % 4) * 0.3, 10, 8), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.7, 0.85);
+    const basket = mesh(g, new T.BoxGeometry(0.6, 0.5, 0.6), new T.MeshBasicMaterial({ color: 0x2e1d12, toneMapped: false }));
+    basket.position.y = -2.2;
+    const flame = mesh(g, new T.ConeGeometry(0.35, 0.7, 5), new T.MeshBasicMaterial({ color: 0xff7a1e, emissive: 0xffaa44, toneMapped: false, transparent: true, opacity: 0.7 }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -2.4;
+    const fracSeed = Math.sin(i * 127.1 + 41.3) * 43758.5453;
+    const frac = fracSeed - Math.floor(fracSeed);
+    const zBase = 980 + i * 36;
+    g.position.set((frac - 0.5) * 170, 3 + frac * 20, zBase);
+    g.userData = { vx: (i % 2 ? 1 : -1) * (0.08 + (i % 3) * 0.03), dir: i % 2 ? -1 : 1, phase: (i + 300) * 2.1, rise: 0.022 + (i % 3) * 0.012, spin: 0.05 + (i % 3) * 0.04, distant: true, depthBase: zBase };
+    g.userData.flame = flame;
+    balloons.push(g);
+    add(scene, g);
+  }
+
+  // Nuages volumetriques avancees (vague 292) : 8 voiles FBM denses qui avancent
+  // lentement devant le canyon, teintes orcin-cuivre, additionnelles aux bancs de brume.
+  const cloudBanks = [];
+  const cloudBanksMat = keep(new T.ShaderMaterial({
+    uniforms: { clockSec: time, surge }, transparent: true, depthWrite: false, fog: false,
+    blending: T.AdditiveBlending, toneMapped: false,
+    vertexShader: `varying vec2 st; varying vec3 wp;
+      void main(){ st=uv; wp=(modelMatrix*vec4(position,1.0)).xyz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec2 st; varying vec3 wp; uniform float clockSec; uniform float surge;
+      float hash(vec2 q){return fract(sin(dot(q,vec2(311.7,127.1)))*43758.5453);}
+      float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      void main(){
+        vec2 q=st*vec2(2.6,1.3)+wp.xz*0.009+vec2(clockSec*0.019,clockSec*0.007);
+        float n=noise(q)*0.55+noise(q*2.1-clockSec*0.013)*0.30+noise(q*4.4+clockSec*0.009)*0.15;
+        float edge=smoothstep(0.0,0.3,st.x)*smoothstep(1.0,0.66,st.x)
+                  *smoothstep(0.0,0.4,st.y)*smoothstep(1.0,0.56,st.y);
+        float a=smoothstep(0.44,0.86,n)*edge*edge*(0.20+0.18*surge);
+        vec3 c=mix(vec3(0.30,0.12,0.06),vec3(1.15,0.74,0.42),pow(st.y,1.5)*0.95);
+        gl_FragColor=vec4(c,a);
+      }`
+  }));
+  for (let i = 0; i < 8; i++) {
+    const bank = mesh(scene, quad, cloudBanksMat);
+    const seed = Math.sin(i * 89.3 + 3.7) * 43758.5453, frac = seed - Math.floor(seed);
+    bank.scale.set(190 + frac * 200, 3 + frac * 30, 1);
+    bank.renderOrder = 3;
+    bank.frustumCulled = false;
+    bank.userData = { dx: (frac - 0.5) * 200, y: 5 + frac * 30, ahead: 340 + i * 47 + frac * 30, init: false };
+    cloudBanks.push(bank);
+  }
+
+  // Brume doree orcin-champagne : 16 voiles devenus 24 voiles, plus larges et plus a
+  // haute altitude, independants des voiles de brume existantes.
+  for (let i = 0; i < 24; i++) {
+    const bank = mesh(scene, quad, goldMistMat);
+    const seed = Math.sin(i * 211.7 + 7.3) * 43758.5453, frac = seed - Math.floor(seed);
+    bank.scale.set(150 + frac * 190, 2 + frac * 32, 1);
+    bank.renderOrder = 4;
+    bank.frustumCulled = false;
+    bank.userData = { dx: (frac - 0.5) * 190, y: 6 + frac * 34, ahead: 200 + i * 44 + frac * 24, init: false };
+    goldMistBanks.push(bank);
+  }
 
   function update(dt = 0) {
     if (dead) return;
