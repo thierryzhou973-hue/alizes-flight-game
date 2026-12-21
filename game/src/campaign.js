@@ -76,12 +76,26 @@ const PATTERNS = [
    [.74, 32, 'R'], [-.80, 56, 'R'], [-.08, 66, 'B'], [.58, 24, 'D'],
    [-.72, 38, 'R'], [.84, 52, 'R'], [.14, 62, 'B'], [-.40, 20, 'D'],
    [.70, 46, 'R'], [-.66, 60, 'M'], [.26, 30, 'D']],
-  // A08 cime dorée — finale : anneaux mobiles fuyants (kind M), 5 étoiles B, 3 portes D en cascade, combos jusqu'à 2,75x :
+  // A08 cime dorée — finale : anneaux mobiles fuyants (kind M), 5 étoiles B, portes D en cascade, anneau R supplémentaire (.12/38) et combos jusqu'à 3,20x via A10 ;
   [[.08, 64, 'R'], [-.90, 40, 'M'], [.86, 72, 'B'], [-.55, 20, 'D'],
    [.70, 48, 'M'], [-.40, 30, 'R'], [.94, 56, 'B'], [-.80, 26, 'M'],
    [.30, 60, 'D'], [-.66, 14, 'R'], [.48, 40, 'B'], [.78, 50, 'R'],
    [-.70, 34, 'B'], [.52, 22, 'M'], [-.25, 58, 'R'], [.60, 8, 'D'],
-   [-.55, 44, 'R'], [.88, 60, 'B'], [-.45, 46, 'R']],
+   [-.55, 44, 'R'], [.88, 60, 'B'], [-.45, 46, 'R'], [.12, 38, 'R']],
+  // A09 grille dérive : piste large avec anneaux M fuyants, portes serrées et étoiles de relais au fil bas
+  [[-.20, 56, 'R'], [.74, 44, 'M'], [.30, 26, 'R'], [-.60, 64, 'B'],
+   [.86, 18, 'D'], [-.42, 72, 'R'], [.62, 34, 'B'], [-.28, 50, 'M'],
+   [.50, 12, 'R'], [-.70, 58, 'D'], [.40, 40, 'B'], [-.55, 22, 'R'],
+   [.76, 62, 'M'], [-.32, 14, 'B'], [.20, 66, 'D'], [-.66, 46, 'R'],
+   [.58, 30, 'R']],
+  // A10 apocalypse dorée II : roulade finale avec M, D et B en cascade, combos jusqu'à 3,20x
+  [[-.10, 70, 'M'], [.90, 12, 'B'], [.40, 58, 'D'], [-.80, 40, 'M'],
+   [.66, 26, 'B'], [-.30, 74, 'R'], [.84, 48, 'D'], [-.50, 16, 'B'],
+   [.72, 66, 'M'], [-.44, 32, 'R'], [.28, 12, 'B'], [-.62, 56, 'D'],
+   [.56, 44, 'M'], [-.14, 22, 'B'], [.94, 60, 'D'], [-.70, 8, 'M'],
+   [.36, 54, 'R'], [-.50, 62, 'B'], [.60, 20, 'D'], [-.34, 72, 'M'],
+   [.48, 36, 'B'], [-.22, 30, 'R'], [.80, 10, 'D'], [-.60, 50, 'M'],
+   [.38, 42, 'B'], [-.74, 64, 'R'], [.26, 18, 'M'], [-.46, 54, 'D']],
 ];
 
 // Signatures visuelles distinctes par niveau : couleur propre pour anneaux requis,
@@ -97,6 +111,8 @@ export const LEVEL_SIGNETS = [
   { code: 'A06', ring: '#ff9a3c', bonus: '#fff2a8', door: '#ffc46b', tag: '#ffe6bf', lampScale: 2.80 }, // couronne (or lourd)
   { code: 'A07', ring: '#efefff', bonus: '#b8d4ff', door: '#ffffff', tag: '#f4f6ff', lampScale: 3.10 }, // passage du temps (glaçure lumineuse)
   { code: 'A08', ring: '#fff2d0', bonus: '#ff7a1c', door: '#ffffff', tag: '#fffbe6', lampScale: 4.20 }, // cime dorée (apocalypse finale)
+  { code: 'A09', ring: '#c4a8ff', bonus: '#9dffc0', door: '#ffe3ff', tag: '#efeaff', lampScale: 5.00 }, // grille dérive (lavande-ciel)
+  { code: 'A10', ring: '#fff6d8', bonus: '#ff9a3c', door: '#ffd9a8', tag: '#fff4d0', lampScale: 6.20 }, // apocalypse dorée II (or incandescent)
 ];
 
 // Spectacle requis : grossissement qui monte avec la difficulté du niveau pour que
@@ -112,6 +128,8 @@ export const SPECTACLES = [
   { big: 1.82, mid: 1.54, beacon: 0.78, bigHalo: 2.26, lamp: 2.80 }, // A06 couronne
   { big: 1.90, mid: 1.60, beacon: 0.70, bigHalo: 2.40, lamp: 3.10 }, // A07 passage du temps
   { big: 2.05, mid: 1.72, beacon: 0.50, bigHalo: 2.55, lamp: 3.40 }, // A08 cime dorée (finale)
+  { big: 2.18, mid: 1.80, beacon: 0.40, bigHalo: 2.70, lamp: 3.80 }, // A09 grille dérive (escalade finale)
+  { big: 2.32, mid: 1.90, beacon: 0.30, bigHalo: 2.92, lamp: 4.40 }, // A10 apocalypse dorée II (finale 2)
 ];
 
 // PACTES : objectif propre à chaque niveau (donnée consommable par le HUD et le titre).
@@ -122,20 +140,37 @@ export const PACTS = {
   crown: { label: 'LA COURONNE', text: 'Trois seuils à tenir ensemble : anneaux, étoiles, précision.' },
   clock: { label: 'LE PASSAGE DU TEMPS', text: 'Arriver au passage sous le seuil. Les balises intermédiaires donnent du temps.' },
   finale: { label: 'LA FIN SPECTACULAIRE', text: 'Tous les lots d\'une manche en un seul vol : anneaux requis, étoiles du pacte, combos, portes chrono, puis l\'apocalypse finale.' },
+  drift: { label: 'LA GRILLE DÉRIVE', text: 'Les anneaux fuient latéralement : garde la traînée des M en vue et ne laisse jamais une étoile de relais en combo perdu.' },
+  relay: { label: "L'APOCALYPSE D'OR", text: "Cascade finale de M, D et B en roulade ; chaque étoile B ouverte lance la suite en série, le combo final multiplie le relay jusqu'à 3,20x." },
 };
 
-// Réglage progressif par palier : A01-A04 = niveau classique (tier 0), A05-A07 = lame
-// (tier 2), A08 = cime finale (tier 3) où étoiles, couronne, chrono et combos dominent. Un seul tableau, plus de champs
-// dupliqués ; LEVELS ne garde que l'identité.
+// Réglage progressif par palier : A01-A04 = niveau classique (tier 0), A05-A07 = lame (tier 2),
+// A08 = cime finale (tier 3), A09-A10 = apocalypse finale escaladée (tier 4) où combos, étoiles en cascade,
+// portes chrono et anneaux mobiles dominent. Un seul tableau, plus de champs dupliqués ; LEVELS ne garde que l'identité.
 export function levelConfig(level) {
   const tier = level.tier ?? 0;
   return {
-    inset: [17, 15, 13, 9][tier],
-    altBand: [0.18, 0.24, 0.30, 0.38][tier],
-    ringMargin: [12, 10, 8, 6][tier],
-    beaconGain: [1.4, 1.6, 1.8, 2.2][tier],
-    timePerRing: level.timePerRing ?? [1.4, 1.1, 0.85, 0.6][tier],
+    inset: [17, 15, 13, 9, 7][tier],
+    altBand: [0.18, 0.24, 0.30, 0.38, 0.46][tier],
+    ringMargin: [12, 10, 8, 6, 4][tier],
+    beaconGain: [1.4, 1.6, 1.8, 2.2, 2.6][tier],
+    timePerRing: level.timePerRing ?? [1.4, 1.1, 0.85, 0.6, 0.45][tier],
   };
+}
+
+// Modes de lecture de course (un par pacte) : le joueur lit un objectif différent à chaque niveau.
+export const PLAY_MODES = [
+  { pact: 'collect', mode: 'COURSE COLLECTE', blurb: 'Slalom décalé : anneaux requis, portes fermantes, bonus risqués.' },
+  { pact: 'stars', mode: 'CHASSE AUX ÉTOILES', blurb: "Les bonus rasantes sont l'objectif : une seule étoile manquée et la médaille d'or s'envole." },
+  { pact: 'crown', mode: 'LA COURONNE', blurb: 'Trois seuils : anneaux, étoiles et précision sur un éventail large.' },
+  { pact: 'clock', mode: 'LE PASSAGE DU TEMPS', blurb: "Les balises rendent des secondes ; le chrono est l'adversaire principal." },
+  { pact: 'finale', mode: 'LA FIN SPECTACULAIRE', blurb: "Anneaux, étoiles du pacte, combos, portes chrono et l'apocalypse finale en un seul vol." },
+  { pact: 'drift', mode: 'LA GRILLE DÉRIVE', blurb: "Anneaux M fuyants : suivre la traînée latérale tout en relayant les étoiles." },
+  { pact: 'relay', mode: "L'APOCALYPSE D'OR", blurb: "Cascade finale de M, D et B en combo jusqu'à 3,20x, médaille tenue par un parfait combo." },
+];
+
+export function modeFor(pact) {
+  return PLAY_MODES.find((m) => m.pact === pact) ?? PLAY_MODES[0];
 }
 
 export function sigFor(code) {
@@ -203,10 +238,26 @@ export const LEVELS = [
   {
     id: 8, code: 'A08', name: 'LA CIME DE L\'ÉCLAT', sector: 3, pattern: 'finale',
     brief: "Apocalypse contrôlée : anneaux mobiles qui fuient entre les parois, cinq étoiles collées au fil doré, portes se refermant en cascade et la dernière porte qui explose en hélicoptère. Le chrono tourne à pleine vitesse : chaque combo multiplie les secondes rapportées.",
-    target: 14, bonus: 5, seconds: 52, par: 34, wind: 1.4, gust: 3.6, difficulty: 1.1,
+    target: 15, bonus: 5, seconds: 52, par: 34, wind: 1.4, gust: 3.6, difficulty: 1.1,
     speed: 1.26, passive: 8, ringRadius: [12, 8], bonusRadius: 10, gateRadius: 18,
     closing: { period: 2.2, minScale: 0.25 }, fuel: 60, fuelDrain: 3.9, timePerRing: 0.7,
     tier: 3, pact: 'finale',
+  },
+  {
+    id: 9, code: 'A09', name: 'LA GRILLE DÉRIVE', sector: 3, pattern: 'grille',
+    brief: 'Piste qui se dérive : les anneaux M fuient latéralement entre les parois. Suivre la traînée des M et relayer les étoiles de relais sans rien laisser en combo.',
+    target: 13, bonus: 4, seconds: 56, par: 36, wind: 1.46, gust: 3.8, difficulty: 1.18,
+    speed: 1.28, passive: 7, ringRadius: [9, 7], bonusRadius: 10, gateRadius: 16,
+    closing: { period: 2.0, minScale: 0.24 }, fuel: 56, fuelDrain: 4.2, timePerRing: 0.45,
+    tier: 4, pact: 'drift',
+  },
+  {
+    id: 10, code: 'A10', name: "L'APOCALYPSE D'OR", sector: 3, pattern: 'cascade',
+    brief: "Cascade finale : M, D et B en roulade sur la dernière boucle, combos jusqu'à 3,20x, dernière porte qui explose en double hélice. La médaille se joue du combo parfait.",
+    target: 20, bonus: 8, seconds: 62, par: 34, wind: 1.5, gust: 4.0, difficulty: 1.22,
+    speed: 1.3, passive: 6, ringRadius: [7, 5], bonusRadius: 10, gateRadius: 14,
+    closing: { period: 1.8, minScale: 0.22 }, fuel: 50, fuelDrain: 4.6, timePerRing: 0.4,
+    tier: 4, pact: 'relay',
   },
 ];
 
@@ -326,7 +377,8 @@ export function createMission(levelIndex) {
 // Retour pure, sans état : l'intégrateur peut peindre chaque lot tel quel.
 export function objectivesFor(level) {
   const sp = spectacleFor(LEVELS.indexOf(level));
-  const stars = level.pact === 'stars' || level.pact === 'crown' || level.pact === 'finale';
+  const stars = level.pact === 'stars' || level.pact === 'crown' || level.pact === 'finale'
+    || level.pact === 'drift' || level.pact === 'relay';
   return {
     rings: { target: level.target, label: 'ANNEAUX', weight: 1 },
     stars: {
@@ -482,8 +534,8 @@ export function applyMobileRings(mission, elapsed) {
 // multiplicateur de COMBO au score ainsi qu'au temps gagné.
 export const COMBO = {
   window: 1.8,
-  max: 5,
-  table: [1.00, 1.25, 1.60, 2.10, 2.75],
+  max: 6,
+  table: [1.00, 1.25, 1.60, 2.10, 2.75, 3.20],
 };
 
 export function comboMultiplier(combo) {
@@ -518,7 +570,19 @@ export function finaleStats() {
     bigHalo: sp.bigHalo,
     beacon: sp.beacon,
     lampScale: sig.lampScale,
+    comboMax: COMBO.table[COMBO.table.length - 1],
+    finalePact: lastLevel.pact,
   };
+}
+
+// Feedback joueur court, par pacte, après le bilan d'une manche.
+export function pactFeedback(mission, result) {
+  const obj = mission.objectives;
+  if (result.all) return `OBJECTIF TENU · médaille ${result.grade}.`;
+  if (!result.ringOk) return 'COURSE INCOMPLETE : reviens en vol et fais les anneaux requis.';
+  if (!result.starOk) return "ÉTOILES MANQUÉES : une seule étoile de relais oubliée suffit à faire fuir la médaille d'or.";
+  if (!result.clockOk) return "HORS CHRONO : les passages chrono rendent du temps, ne les ignore pas.";
+  return 'PRÉCISION FAIBLE : l\'éventail large demande de rester centré pour tenir les trois seuils.';
 }
 
 // --- Integrator hooks (pure, no state) -------------------------------------
@@ -638,6 +702,6 @@ export function totals() {
     seconds,
     // Rejouabilité : trois piliers par pacte (anneaux, étoiles, chrono) + médaille
     // propre à chaque pacte = trois axes de score par niveau.
-    replayAxes: LEVELS.map((l) => (l.pact === 'stars' ? 3 : l.pact === 'crown' ? 4 : l.pact === 'clock' ? 3 : l.pact === 'finale' ? 6 : 2)),
+    replayAxes: LEVELS.map((l) => l.pact === 'stars' ? 3 : l.pact === 'crown' ? 4 : l.pact === 'clock' ? 3 : l.pact === 'finale' ? 6 : l.pact === 'drift' ? 5 : l.pact === 'relay' ? 5 : 2),
   };
 }
