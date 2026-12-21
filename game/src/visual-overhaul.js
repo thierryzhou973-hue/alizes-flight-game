@@ -120,37 +120,43 @@ export function installVisualOverhaul({
     add(scene, group);
   }
 
-  // Vague 232 — Deuxieme V migratoire (flock B) : 7 formations de 7 oiseaux venant du sens inverse
-  // du couloir (profondeurs 40-430), V qui s'ouvre en s'ecartant au rythme du sinus
+  // Vague 252 — Deuxieme V migratoire reformulee : 49 silhouettes en 13 formations
+  // alternantes (4 puis 3 oiseaux), profondeurs 40-400, V large et V dont le centre
+  // suit le sinus au lieu du premier slot fige.
   const birds2 = [];
   const birdFormations2 = [];
-  for (let f = 0; f < 7; f++) {
+  const BIRDS2_FORMATION_SIZES = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3]; // 10x4 + 3x3 = 49
+  let birds2Idx = 0;
+  for (let f = 0; f < BIRDS2_FORMATION_SIZES.length; f++) {
+    const n = BIRDS2_FORMATION_SIZES[f];
     birdFormations2.push({
+      n,
       angle: -0.15 - f * 0.52,
-      depth: 40 + f * 70,
+      depth: 40 + f * 30,
       side: f % 2 ? -1 : 1,
       phase: f * 1.9 + 0.7,
     });
   }
-  for (let i = 0; i < 7 * BIRDS_PER_FORMATION; i++) {
-    const f = (i / BIRDS_PER_FORMATION) | 0;
-    const c = birdFormations2[f];
-    const slot = i % BIRDS_PER_FORMATION;
-    const leader = slot === 0;
-    const offSide = leader ? 0 : ((slot - 3) * 7.0 + c.side * 5.0);
-    const group = new T.Group();
-    const body = mesh(group, new T.SphereGeometry(0.55, 10, 8), new T.MeshBasicMaterial({ color: leader ? 0x2a1808 : 0x180c06, toneMapped: false, side: T.DoubleSide }));
-    body.scale.set(1.0, 0.55, 1.15);
-    const wingNeg = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
-    wingNeg.rotation.x = -Math.PI / 2;
-    wingNeg.position.set(-0.36, -0.15, 0);
-    const wingPos = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
-    wingPos.rotation.x = Math.PI / 2;
-    wingPos.position.set(0.36, -0.15, 0);
-    group.position.set(c.side * (8 + Math.abs(offSide) * 0.12), 12 + slot * 1.3 + (leader ? 3 : 0), c.depth);
-    group.userData = { vx: c.side * 0.36, vz: -0.82 - (slot % 4) * 0.11, phase: (i + 60) * 1.31, slot, leader, amp: leader ? 3.0 : 1.8 + (slot % 3) * 0.6 };
-    birds2.push(group);
-    add(scene, group);
+  for (const c of birdFormations2) {
+    const half = Math.floor(c.n / 2);
+    for (let slot = 0; slot < c.n; slot++) {
+      const i = birds2Idx++;
+      const leader = slot === half;
+      const offSide = leader ? 0 : ((slot - half) * 7.0 + c.side * 5.0);
+      const group = new T.Group();
+      const body = mesh(group, new T.SphereGeometry(0.55, 10, 8), new T.MeshBasicMaterial({ color: leader ? 0x2a1808 : 0x180c06, toneMapped: false, side: T.DoubleSide }));
+      body.scale.set(1.0, 0.55, 1.15);
+      const wingNeg = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+      wingNeg.rotation.x = -Math.PI / 2;
+      wingNeg.position.set(-0.36, -0.15, 0);
+      const wingPos = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x160a04, toneMapped: false, side: T.DoubleSide }));
+      wingPos.rotation.x = Math.PI / 2;
+      wingPos.position.set(0.36, -0.15, 0);
+      group.position.set(c.side * (8 + Math.abs(offSide) * 0.12), 12 + slot * 1.3 + (leader ? 3 : 0), c.depth);
+      group.userData = { vx: c.side * 0.36, vz: -0.82 - (slot % 4) * 0.11, phase: (i + 60) * 1.31, slot, leader, amp: leader ? 3.0 : 1.8 + (slot % 3) * 0.6 };
+      birds2.push(group);
+      add(scene, group);
+    }
   }
   birds.push(...birds2);
 
@@ -668,6 +674,28 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     goldMistBanks.push(bank);
   }
 
+  // Vague 252 — Montgolfieres lointaines : 20 silhouettes tres epaisse, tres profondes,
+  // derriere le couloir, pour un second ciel peuple de montgolfieres lointaines.
+  const DISTANT_BALLOONS = 20;
+  for (let i = 0; i < DISTANT_BALLOONS; i++) {
+    const g = new T.Group();
+    const col = [0xb0541e, 0xa14612, 0x8c3a12, 0x7a3010, 0x5f2a0c][i % 5];
+    const envelope = mesh(g, new T.SphereGeometry(1.0 + (i % 4) * 0.3, 10, 8), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.7, 0.85);
+    const basket = mesh(g, new T.BoxGeometry(0.6, 0.5, 0.6), new T.MeshBasicMaterial({ color: 0x2e1d12, toneMapped: false }));
+    basket.position.y = -2.2;
+    const flame = mesh(g, new T.ConeGeometry(0.35, 0.7, 5), new T.MeshBasicMaterial({ color: 0xff7a1e, emissive: 0xffaa44, toneMapped: false, transparent: true, opacity: 0.7 }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -2.4;
+    const fracSeed = Math.sin(i * 127.1) * 43758.5453;
+    const frac = fracSeed - Math.floor(fracSeed);
+    g.position.set((frac - 0.5) * 160, 4 + frac * 18, 900 + i * 28);
+    g.userData = { vx: (i % 2 ? 1 : -1) * (0.09 + (i % 3) * 0.03), dir: i % 2 ? -1 : 1, phase: (i + 200) * 2.1, rise: 0.02 + (i % 3) * 0.012, spin: 0.05 + (i % 3) * 0.04, distant: true, depthBase: 900 + i * 28 };
+    g.userData.flame = flame;
+    balloons.push(g);
+    add(scene, g);
+  }
+
 
   function update(dt = 0) {
     if (dead) return;
@@ -719,7 +747,9 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       const fl = g.userData.flame;
       const paradeLeader = !!u.paradeLeader;
       if (fl && fl.material) fl.material.emissiveIntensity = (paradeLeader ? 1.4 : 0.8) + Math.sin(time.value * (paradeLeader ? 11 : 8.5) + u.phase) * (paradeLeader ? 0.7 : 0.5);
-      if (g.position.z < focus.z - 650) g.position.z = focus.z + Math.abs(u.phase % 9) * 42;
+      if (u.distant) {
+        if (g.position.z < focus.z - 1200) g.position.z = focus.z + (900 + ((u.phase % 700) | 0));
+      } else if (g.position.z < focus.z - 650) g.position.z = focus.z + Math.abs(u.phase % 9) * 42;
     }
     for (let i=0; i<trails.length; i++) {
       const t = trails[i];
