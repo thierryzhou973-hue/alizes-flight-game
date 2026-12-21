@@ -29,6 +29,13 @@ import {
 // 'B' placés sous riskyInset = Math.max(9, bonusRadius-3) px (tolérance crash 6px) : A04 bénéficie
 // d'un chevauchement de 2,0 px dans la bande 6 px => near-miss réel. Gains de lecture visuelle
 // mesurés dans REPORT-64 : anneaux requis affichés avec bigHalo au lieu de big seuls.
+// ORDRE HARK : PLUS DE CONTENU, PLUS AMUSANT. Chaque niveau porte un PACTE d'objectif
+// distinct (level.pact) : le contenu n'est plus "collecte N anneaux" six fois, mais six
+// lectures de la course. A05 "CHASSE AUX ÉTOILES" : les bonus 'B' sont l'objectif —
+// étoiles collées aux parois, la traînée d'étoiles est la gloire. A06 "LA COURONNE" :
+// seuil triple (anneaux, étoiles, précision) sur une piste à éventail large, portes multiples.
+// A07 "LE PASSAGE DU TEMPS" : course au chrono — Chandelle/Chaîne bonus percent un temps
+// neuf, l'objectif est de finir sous le seuil avant que le souffle s'éteigne.
 const PATTERNS = [
   // A01 slalom doux: gentle S, bonus low then high, first door late.
   [[-.30, 44, 'R'], [.24, 52, 'R'], [-.45, 24, 'B'], [.40, 38, 'R'],
@@ -47,6 +54,25 @@ const PATTERNS = [
    [.68, 36, 'R'], [-.72, 52, 'R'], [.76, 66, 'B'], [-.64, 22, 'D'],
    [.60, 48, 'R'], [-.70, 64, 'R'], [.72, 28, 'B'], [-.56, 44, 'D'],
    [.48, 56, 'R']],
+  // A05 chasse aux étoiles: cinq étoiles 'B' (contre 3 max avant), requins rares
+  // en repère, bonus encore plus rasants : la spécialité du niveau est la prise
+  // de risque, pas la vitesse. Portes tardives pour ne pas casser la chasse.
+  [[-.40, 46, 'R'], [.80, 30, 'B'], [.36, 64, 'R'], [-.82, 54, 'B'],
+   [-.30, 26, 'R'], [.84, 70, 'B'], [.42, 34, 'R'], [-.80, 22, 'B'],
+   [.20, 58, 'D'], [-.42, 40, 'R'], [.82, 60, 'B'], [-.36, 28, 'R'],
+   [.52, 46, 'D']],
+  // A06 couronne: éventail large et régulier, alternance requise/étoile porte
+  // une respirabilité de course de fond — tout se joue au seuil triple.
+  [[.86, 62, 'R'], [-.86, 36, 'B'], [.48, 26, 'R'], [-.52, 66, 'R'],
+   [.90, 48, 'B'], [-.36, 22, 'R'], [.64, 34, 'D'], [-.88, 58, 'B'],
+   [.72, 66, 'R'], [-.68, 44, 'R'], [.30, 20, 'B'], [-.74, 28, 'R'],
+   [.88, 40, 'D'], [-.50, 60, 'R'], [.58, 54, 'B'], [-.80, 50, 'R']],
+  // A07 passage du temps: lignes tendues, étoiles au centre haut (vol en
+  // cloche), portes en série serrée : le chrono est l'adversaire principal.
+  [[-.60, 30, 'R'], [.62, 44, 'R'], [.10, 60, 'B'], [-.52, 26, 'D'],
+   [.74, 32, 'R'], [-.80, 56, 'R'], [-.08, 66, 'B'], [.58, 24, 'D'],
+   [-.72, 38, 'R'], [.84, 52, 'R'], [.14, 62, 'B'], [-.40, 20, 'D'],
+   [.70, 46, 'R'], [-.66, 60, 'R'], [.26, 30, 'D']],
 ];
 
 // Signatures visuelles distinctes par niveau : couleur propre pour anneaux requis,
@@ -58,6 +84,9 @@ export const LEVEL_SIGNETS = [
   { code: 'A02', ring: '#ff5d54', bonus: '#ff1f1f', door: '#ffb347', tag: '#ffd3d3', lampScale: 1.35 }, // dents rouges
   { code: 'A03', ring: '#6fd6ff', bonus: '#2ea6ff', door: '#a8ecff', tag: '#d4f6ff', lampScale: 1.75 }, // mirosier de sel
   { code: 'A04', ring: '#c99bff', bonus: '#ff4dd2', door: '#ffd6ff', tag: '#f1d9ff', lampScale: 2.20 }, // lame du soleil nocturne
+  { code: 'A05', ring: '#ffd75e', bonus: '#9dff6b', door: '#ffe9a3', tag: '#fff3c4', lampScale: 2.50 }, // chasse aux étoiles (étoile diagramme)
+  { code: 'A06', ring: '#ff9a3c', bonus: '#fff2a8', door: '#ffc46b', tag: '#ffe6bf', lampScale: 2.80 }, // couronne (or lourd)
+  { code: 'A07', ring: '#efefff', bonus: '#b8d4ff', door: '#ffffff', tag: '#f4f6ff', lampScale: 3.10 }, // passage du temps (glaçure lumineuse)
 ];
 
 // Spectacle requis : grossissement qui monte avec la difficulté du niveau pour que
@@ -69,7 +98,33 @@ export const SPECTACLES = [
   { big: 1.15, mid: 1.05, beacon: 2.3, bigHalo: 1.44, lamp: 1.35 }, // A02 dents verticales
   { big: 1.42, mid: 1.18, beacon: 1.55, bigHalo: 1.62, lamp: 1.75 }, // A03 rasant de sel
   { big: 1.66, mid: 1.42, beacon: 0.95, bigHalo: 2.00, lamp: 2.20 }, // A04 spirale serrée
+  { big: 1.74, mid: 1.48, beacon: 0.86, bigHalo: 2.12, lamp: 2.50 }, // A05 chasse aux étoiles
+  { big: 1.82, mid: 1.54, beacon: 0.78, bigHalo: 2.26, lamp: 2.80 }, // A06 couronne
+  { big: 1.90, mid: 1.60, beacon: 0.70, bigHalo: 2.40, lamp: 3.10 }, // A07 passage du temps
 ];
+
+// PACTES : objectif propre à chaque niveau (donnée consommable par le HUD et le titre).
+// Rien n'est imposé ici : `pact` décrit le seuil, `objectivesFor` le rend exécutable et mesurable.
+export const PACTS = {
+  collect: { label: 'COLLECTE', text: 'Anneaux requis, balises étoile, portes.' },
+  stars: { label: 'CHASSE AUX ÉTOILES', text: 'Les étoiles rasantes SONT l\'objectif : une seule manquée, et la médaille d\'or s\'envole.' },
+  crown: { label: 'LA COURONNE', text: 'Trois seuils à tenir ensemble : anneaux, étoiles, précision.' },
+  clock: { label: 'LE PASSAGE DU TEMPS', text: 'Arriver au passage sous le seuil. Les balises intermédiaires donnent du temps.' },
+};
+
+// Réglage progressif par palier : A01-A04 = niveau classique (tier 0), A05-A07 = lame
+// (tier 2), où étoiles, couronne et chrono dominent. Un seul tableau, plus de champs
+// dupliqués ; LEVELS ne garde que l'identité.
+export function levelConfig(level) {
+  const tier = level.tier ?? 0;
+  return {
+    inset: [17, 15, 13][tier],
+    altBand: [0.18, 0.24, 0.30][tier],
+    ringMargin: [12, 10, 8][tier],
+    beaconGain: [1.4, 1.6, 1.8][tier],
+    timePerRing: level.timePerRing ?? [1.4, 1.1, 0.85][tier],
+  };
+}
 
 export function sigFor(code) {
   const row = LEVEL_SIGNETS.find((s) => s.code === code);
@@ -109,6 +164,30 @@ export const LEVELS = [
     speed: 1.2, passive: 10, ringRadius: [22, 16], bonusRadius: 11, gateRadius: 32,
     closing: { period: 3.0, minScale: 0.3 }, fuel: 72, fuelDrain: 3.2, timePerRing: 0.9,
   },
+  {
+    id: 5, code: 'A05', name: 'LA CHASSE AUX ÉTOILES', sector: 3, pattern: 'chasse',
+    brief: 'Cinq étoiles collées aux parois. Tu peux ignorer la majorité du ciel : la chasse, c\'est elles.',
+    target: 8, bonus: 5, seconds: 44, par: 34, wind: 1.14, gust: 2.7, difficulty: 0.86,
+    speed: 1.16, passive: 12, ringRadius: [16, 12], bonusRadius: 12, gateRadius: 26,
+    closing: { period: 3.2, minScale: 0.34 }, fuel: 78, fuelDrain: 2.9, timePerRing: 1.0,
+    tier: 2, pact: 'stars',
+  },
+  {
+    id: 6, code: 'A06', name: 'LA COURONNE', sector: 3, pattern: 'couronne',
+    brief: 'Éventail large : anneaux, étoiles et précision en même temps. Tenir les trois fait la couronne.',
+    target: 11, bonus: 5, seconds: 46, par: 35, wind: 1.2, gust: 2.9, difficulty: 0.94,
+    speed: 1.18, passive: 11, ringRadius: [14, 11], bonusRadius: 11, gateRadius: 24,
+    closing: { period: 3.0, minScale: 0.32 }, fuel: 74, fuelDrain: 3.0, timePerRing: 0.95,
+    tier: 2, pact: 'crown',
+  },
+  {
+    id: 7, code: 'A07', name: 'LE PASSAGE DU TEMPS', sector: 3, pattern: 'chrono',
+    brief: 'Le souffle est compté. Passe le passage sous le seuil : chaque balise te rend des secondes.',
+    target: 12, bonus: 3, seconds: 40, par: 30, wind: 1.26, gust: 3.1, difficulty: 1.0,
+    speed: 1.22, passive: 9, ringRadius: [13, 10], bonusRadius: 12, gateRadius: 20,
+    closing: { period: 2.7, minScale: 0.28 }, fuel: 68, fuelDrain: 3.4, timePerRing: 0.8,
+    tier: 2, pact: 'clock',
+  },
 ];
 
 export function ringsForSector(sector) {
@@ -128,12 +207,22 @@ export function createMission(levelIndex) {
   // as rings shrink): exponent > 1 pushes later rings closer together.
   // SPECTACLE : anneaux requis grossis avec big (monotone par niveau → lisibles de loin),
   // portes entre mid, bonus 'B' gardent leur petite taille risquée (collision = vraie).
+  const cfg = levelConfig(level);
   const rings = pattern.map(([frac, alt, kind], i) => {
     const t = (i + 1) / (pattern.length + 1);
     const z = startZ + (gateZ - startZ) * Math.pow(t, 1.12);
     const half = channelHalfWidth(z) * 0.5;
     const inset = kind === 'B' ? riskyInset(level) : 17;
-    const x = clamp(centerX(z) + frac * half, canyonLeftEdge(z) + inset, canyonRightEdge(z) - inset);
+    // ORDRE HARK : plus de contenu lisible ET traversable sur les nouveaux niveaux.
+    // Les fractions larges (.80/.86) auraient poussé l'anneau dans la bande de crash
+    // (tolérance 6 px) : le centre est borné à un marge >= 0,6 x rayon bonus
+    // (A05 : 7,2 px, A07 : 7,2 px), donc l'écart au mur reste jouable même à borne.
+    const wallMargin = level.bonusRadius * 0.6;
+    const x = clamp(
+      centerX(z) + frac * half,
+      canyonLeftEdge(z) + Math.max(inset, wallMargin),
+      canyonRightEdge(z) - Math.max(inset, wallMargin),
+    );
     const required = kind !== 'B';
     const factor = kind === 'B' ? 1 : kind === 'D' ? sp.mid : sp.big;
     const baseRadius = kind === 'B'
@@ -152,6 +241,11 @@ export function createMission(levelIndex) {
       tag,
       lampHex: sig[kind === 'B' ? 'bonus' : kind === 'D' ? 'door' : 'ring'],
       beacon,
+      // Étoile : bonus 'B' qui est objectif de pacte (styles de lecture déjà existants
+      // côté renderer : isBonus = teinte menthe) — on ajoute le drapeau pour le HUD.
+      star: kind === 'B' && (level.pact === 'stars' || level.pact === 'crown'),
+      // Progression lue d'un coup d'œil : 0 -> 1 sur la course (compression tardive incluse).
+      progress: +t.toFixed(3),
       number: i + 1, collected: false, miss: false,
     };
   });
@@ -172,6 +266,7 @@ export function createMission(levelIndex) {
     // Final gate inherits the same curve as its level's doors: no Math.max(0.55) lift,
     // so min displayed size follows A01..A04 monotone (0.50/0.44/0.36/0.30).
     closing: { period: level.closing.period * 1.3, minScale: level.closing.minScale, phase: 0.15 },
+    star: false, progress: 1,
     number: rings.length + 1, collected: false, miss: false,
   });
   return {
@@ -180,6 +275,83 @@ export function createMission(levelIndex) {
     time: level.seconds, par: level.par, gateUnlocked: false,
     passiveSeconds: level.passive, wallLimit: 3,
     fuel: level.fuel, fuelDrain: level.fuelDrain, timePerRing: level.timePerRing,
+    // PACTE : l'objectif du niveau, rendu mesurable (seuil + libellé + cible lisible).
+    pact: level.pact ?? 'collect',
+    pactLabel: PACTS[level.pact ?? 'collect'].label,
+    objectives: objectivesFor(level),
+    // Seuil du passage du temps : temps visé, temps restant qui fait la différence
+    // entre médaille d'or et de bronze (consommé par le calcul de médaille/HUD).
+    clockTarget: level.pact === 'clock' ? level.par : null,
+    cfg,
+  };
+}
+
+// Pareto lumineux de la course : trois lots d'objectifs à chaque niveau.
+//   collect : anneaux requis (secteur quotidien)
+//   stars   : étoiles rasantes (risque permanent, chasse)
+//   crown   : treble précision/étoiles/anneaux — réservé aux pactes qui l'imposent
+// Retour pure, sans état : l'intégrateur peut peindre chaque lot tel quel.
+export function objectivesFor(level) {
+  const sp = spectacleFor(LEVELS.indexOf(level));
+  const stars = level.pact === 'stars' || level.pact === 'crown';
+  return {
+    rings: { target: level.target, label: 'ANNEAUX', weight: 1 },
+    stars: {
+      target: stars ? level.bonus : 0,
+      label: stars ? 'ÉTOILES' : 'BONUS',
+      weight: level.pact === 'stars' ? 1.6 : 1,
+      required: level.pact === 'stars',
+    },
+    clock: {
+      target: level.pact === 'clock' ? level.par : 0,
+      label: 'CHRONO',
+      weight: level.pact === 'clock' ? 1.5 : 1,
+      required: level.pact === 'clock',
+    },
+    crown: { target: level.pact === 'crown' ? Math.ceil(level.target * 0.7) : 0, label: 'PRÉCISION' },
+    beacon: sp.beacon,
+  };
+}
+
+// Balises d'étoiles à teinte dédiée : liste triée par avancement (progress),
+// assez dense pour qu'il y ait toujours une prochaine étoile en vue.
+export function starsFor(mission) {
+  return mission.rings
+    .filter((r) => r.star && !r.finish)
+    .map((r) => ({ tag: r.tag, x: r.x, y: r.y, z: r.z, radius: r.radius, progress: r.progress, lamp: mission.level.code === 'A05' ? 'étoile' : 'relais' }));
+}
+
+// Passages chrono : chaque porte 'D' et la porte finale donnent des secondes dans le
+// pacte clock ; les autres niveaux n'ont pas de passage (liste vide).
+export function timeGatesFor(mission) {
+  if (mission.pact !== 'clock') return [];
+  const gates = mission.rings.filter((r) => r.door);
+  const step = mission.clockTarget / Math.max(1, gates.length);
+  return gates.map((r, i) => ({
+    tag: r.tag,
+    progress: r.progress,
+    seconds: +(step * (1 + 0.1 * (i % 2))).toFixed(2),
+    x: r.x, y: r.y, z: r.z,
+  }));
+}
+
+// Bilan d'objectifs à l'issue d'une manche : chaque lot est satisfait ou non,
+// et la médaille du pacte se lit dessus. `run` = { rings, stars, precision, time }.
+export function objectiveResult(mission, run = {}) {
+  const obj = mission.objectives;
+  const rings = run.rings ?? 0;
+  const stars = run.stars ?? 0;
+  const precision = run.precision ?? 0;
+  const time = run.time ?? Infinity;
+  const ringOk = rings >= mission.total;
+  const starOk = obj.stars.target > 0 ? stars >= obj.stars.target : stars >= 1;
+  const crownOk = obj.crown.target > 0 ? precision >= obj.crown.target : precision >= Math.ceil(mission.total * 0.55);
+  const clockOk = obj.clock.target > 0 ? time <= obj.clock.target : false;
+  const all = ringOk && (mission.pact === 'collect' ? true : starOk && crownOk) && (mission.pact !== 'clock' || clockOk);
+  return {
+    rings, starOk, crownOk, clockOk, all,
+    grade: all && mission.pact === 'stars' ? 'OR' : all ? 'ARGENT' : ringOk ? 'BRONZE' : null,
+    label: !ringOk ? 'COURSE INCOMPLETE' : !starOk ? `${obj.stars.label} MANQUÉES` : !clockOk ? 'HORS CHRONO' : !crownOk ? 'PRÉCISION FAIBLE' : 'OBJECTIF TENU',
   };
 }
 
@@ -329,16 +501,51 @@ export function auditLevels() {
   const finalsOk = finals.every((f, i) => i === 0 || finals[i - 1] > f);
   const gateFinals = LEVELS.map((_, i) => gateFinalDisplay(i));
   const gateOk = gateFinals.every((g, i) => i === 0 || gateFinals[i - 1] > g);
+  // CONTENU : chaque pacte a une identité (naufrage des doublons), chaque niveau à étoiles
+  // a au moins 3 étoiles pour que la chasse tienne une manche, et le catalogue grandit.
+  const pacts = LEVELS.map((l) => l.pact ?? 'collect');
+  const pactOk = pacts.filter((p) => p !== 'collect').every((p) => PACTS[p]);
+  const starOk = LEVELS.every((l, i) => {
+    const stars = PATTERNS[i].filter(([, , k]) => k === 'B').length;
+    return l.pact !== 'stars' || stars >= 3;
+  });
   const ok = rows.every((r) =>
     r.patternOk && r.ladder && r.withinBand && r.required === r.target,
-  ) && bigLadder && beaconLadder && lampLadder && finalsOk && gateOk;
+  ) && bigLadder && beaconLadder && lampLadder && finalsOk && gateOk && pactOk && starOk;
   return {
     ok,
+    pacts,
+    collect: totals().levels,
     rows: rows.map((r, i) => ({
       ...r,
+      pact: pacts[i],
       spectacleBig: SPECTACLES[i].big,
       requiredFinal: +finals[i].toFixed(1),
       gateFinal: +gateFinals[i].toFixed(1),
     })),
+  };
+}
+
+// Catalogue global (pure) : nombre de niveaux, d'anneaux, d'étoiles, de portes et
+// de secondes de jeu de la campagne — le chiffre "plus de contenu" opposable.
+export function totals() {
+  let rings = 0, stars = 0, doors = 0, seconds = 0;
+  LEVELS.forEach((level, i) => {
+    const pat = PATTERNS[i] ?? [];
+    rings += pat.filter(([, , k]) => k !== 'B').length;
+    stars += pat.filter(([, , k]) => k === 'B').length;
+    doors += pat.filter(([, , k]) => k === 'D').length;
+    seconds += level.seconds;
+  });
+  return {
+    levels: LEVELS.length,
+    rings,
+    stars,
+    doors,
+    pacts: [...new Set(LEVELS.map((l) => l.pact ?? 'collect'))].length,
+    seconds,
+    // Rejouabilité : trois piliers par pacte (anneaux, étoiles, chrono) + médaille
+    // propre à chaque pacte = trois axes de score par niveau.
+    replayAxes: LEVELS.map((l) => (l.pact === 'stars' ? 3 : l.pact === 'crown' ? 4 : l.pact === 'clock' ? 3 : 2)),
   };
 }
