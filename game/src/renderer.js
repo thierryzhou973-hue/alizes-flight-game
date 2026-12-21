@@ -14,8 +14,8 @@ const WALL_STEP = 14;
 const WORLD_STEP = 22;
 const TRAIL_POINTS = 72;
 const SPEED_STREAKS = 150;
-const DUST_POINTS = 420;
-const SPARK_POINTS = 96;
+const DUST_POINTS = 560;
+const SPARK_POINTS = 128;
 // Canevas procéduraux cinéma : plus de pixels source pour des strates nettes
 // en gros plan 1280x720 (1536 -> 2048 paroi, 1024 -> 2048 normale, 512 -> 1536 sol).
 const ROCK_TEX_SIZE = 2048;
@@ -24,19 +24,18 @@ const FLOOR_TEX_SIZE = 1536;
 const WING_GRAIN_SIZE = 1024;
 const FUSELAGE_GRAIN_SIZE = 2600;
 
-// Parois monumentales : 18 colonnes de strates (+38 %) contre 13, crêtes de
-// 18 marches de plus (max 764 m contre 604 m) pour des marches lisibles en gros plan.
-const WALL_COLUMNS = [0, .02, .05, .09, .14, .19, .26, .33, .41, .48, .55, .63, .71, .78, .86, .93, .965, 1];
-const WALL_LIFT = [-18, 4, 14, 28, 46, 68, 94, 126, 164, 208, 258, 314, 376, 444, 518, 598, 684, 764];
+// Parois monumentales : 24 colonnes de strates (+85 %) contre 13, crêtes de
+// 26 marches de plus (max 1422 m contre 604 m) pour des marches lisibles en gros plan.
+const WALL_COLUMNS = [0, .018, .036, .052, .068, .086, .102, .124, .148, .176, .208, .248, .288, .336, .388, .442, .498, .556, .616, .678, .742, .812, .886, 1];
+const WALL_LIFT = [-18, 4, 14, 28, 46, 68, 94, 126, 164, 208, 258, 314, 376, 444, 518, 598, 684, 764, 862, 954, 1058, 1168, 1290, 1422];
 
 // Set-pieces monumentaux positionnees a des z fixes du canyon (deterministes).
 const ARCH_Z = [1900, 4100, 6200, 8200, 10400, 12700];
 const RUIN_ARCH_Z = [4600, 11600];
 const BRIDGE_Z = 7200;
 const WATERFALL_Z = 10450;
-const VILLAGE_Z = [2700, 6400, 9900, 13600];
-const GODRAY_COUNT = 10;
-const FUSELAGE_RIVETS = 144;
+const VILLAGE_Z = [2700, 6400, 9900, 13600, 15800];
+const GODRAY_COUNT = 16;
 
 function colorFromHex(hex) {
   return globalThis.THREE ? new globalThis.THREE.Color(hex) : null;
@@ -72,8 +71,8 @@ function paintRockTexture(ctx, size) {
   // Strates croisées monumentales : chaque bande suit une sinusoïde propre
   // (aucune ligne droite ni rayure plate), relief rasant et épais d'un mètre
   // à six : les crêtes hautes capturent la lumière du coucher de soleil rasant.
-  // 200 bandes (+66,7 %) pour une paroi de canyon en relief cinématographique.
-  for (let band = 0; band < 200; band++) {
+  // 240 bandes (+80 %) pour une paroi de canyon en relief cinématographique.
+  for (let band = 0; band < 240; band++) {
     const y0 = hash2(band, 71) * size;
     const h = .8 + hash2(band, 73) * (3 + hash2(band, 79) * 15);
     const amp = 2 + hash2(band, 83) * 9;
@@ -124,18 +123,18 @@ function paintRockTexture(ctx, size) {
     ctx.closePath();
     ctx.fill();
   }
-  // Grain minéral rocheux : 26000 particules de poussière et micro-fissures,
-  // flecks chaudes sur les zones éclairées rasantes (+44 % de densité).
-  for (let i = 0; i < 26000; i++) {
+  // Grain minéral rocheux : 31200 particules de poussière et micro-fissures,
+  // flecks chaudes sur les zones éclairées rasantes (+52 % de densité).
+  for (let i = 0; i < 31200; i++) {
     const x = hash2(i, 149) * size;
     const y = hash2(i, 151) * size;
     const r = .3 + hash2(i, 157) * 2.4;
     ctx.fillStyle = hash2(i, 163) > .48 ? 'rgba(255,220,170,.13)' : (hash2(i, 169) > .58 ? 'rgba(255,240,210,.10)' : 'rgba(58,34,24,.16)');
     ctx.fillRect(x, y, r, r * .7);
   }
-  // Fissures verticales ramifiées : 72 fissures sinueuses avec deux branches
+  // Fissures verticales ramifiées : 90 fissures sinueuses avec deux branches
   // à 40 % des places, la roche craquelée sous le soleil doré.
-  for (let i = 0; i < 72; i++) {
+  for (let i = 0; i < 90; i++) {
     let x = hash2(i, 167) * size;
     ctx.strokeStyle = `rgba(40,24,20,${.12 + hash2(i, 173) * .2})`;
     ctx.lineWidth = .6 + hash2(i, 179) * 1.8;
@@ -153,8 +152,8 @@ function paintRockTexture(ctx, size) {
     ctx.stroke();
   }
   // Crêtes chauffées : chaque marche surélevée capte le soleil rasant en or
-  // moutonnant le long du canyon, crêtes de 190 dorées plus larges.
-  for (let c = 0; c < 190; c++) {
+  // moutonnant le long du canyon, crêtes de 240 dorées plus larges.
+  for (let c = 0; c < 240; c++) {
     const x = hash2(c, 2001) * size;
     const y = hash2(c, 2003) * size * .45;
     const w = 6 + hash2(c, 2007) * 26;
@@ -245,8 +244,8 @@ function paintFloorTexture(ctx, size) {
     ctx.closePath();
     ctx.fill();
   }
-  // Galets et graviers métallisés : 3600 cailloux ronds et ovales, plus de relief.
-  for (let i = 0; i < 3600; i++) {
+  // Galets et graviers métallisés : 4400 cailloux ronds et ovales, plus de relief.
+  for (let i = 0; i < 4400; i++) {
     const x = hash2(i, 271) * size;
     const y = hash2(i, 277) * size;
     const r = .4 + hash2(i, 281) * 3.6;
@@ -257,7 +256,7 @@ function paintFloorTexture(ctx, size) {
   }
   // Traces de roues et pneus usés : 22 sinueosités dorées traversant le sol,
   // éclairées du côté du soleil rasant.
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 28; i++) {
     const x0 = hash2(i, 293) * size;
     const y0 = size * (.3 + hash2(i, 307) * .6);
     ctx.strokeStyle = `rgba(255,214,148,${.03 + hash2(i, 311) * .07})`;
@@ -270,8 +269,8 @@ function paintFloorTexture(ctx, size) {
     ctx.stroke();
   }
   // Rideaux du sol sinusoïdaux : strates cohérentes avec les parois, sans
-  // aucune bande droite. 44 -> 96 bandes (+118 %).
-  for (let g = 0; g < 96; g++) {
+  // aucune bande droite. 44 -> 120 bandes (+173 %).
+  for (let g = 0; g < 120; g++) {
     const y0 = hash2(g, 1009) * size;
     const h = .8 + hash2(g, 1013) * 4;
     const amp = 2 + hash2(g, 1019) * 11;
@@ -387,11 +386,14 @@ function paintDecalTexture(ctx, size) {
 }
 
 // Sections du fuselage du heros (reprenant createPlaneGeometry pour rivets).
+// 14 sections au lieu de 12 : plus de rivets et de relief en gros plan.
 const PLANE_SECTIONS = [
   [-4.95, .045, .07], [-4.6, .18, .23], [-4.15, .34, .38], [-3.55, .48, .5],
-  [-2.6, .54, .58], [-1.25, .58, .62], [.2, .57, .59], [1.55, .52, .55],
-  [2.75, .46, .5], [3.65, .39, .45], [4.22, .27, .33], [4.55, .12, .16],
+  [-2.6, .54, .58], [-1.25, .58, .62], [-0.55, .565, .61], [0.25, .575, .615],
+  [.2, .57, .59], [1.55, .52, .55], [2.75, .46, .5], [3.65, .39, .45],
+  [4.22, .27, .33], [4.55, .12, .16],
 ];
+const FUSELAGE_RIVETS = PLANE_SECTIONS.length * 12;
 
 function createPlaneGeometry(THREE) {
   const sections = PLANE_SECTIONS;
@@ -930,14 +932,14 @@ export class CanyonRenderer {
   _buildWorldDetail() {
     const THREE = globalThis.THREE;
     const boulderGeometry = new THREE.DodecahedronGeometry(1, 0);
-    this.boulders = new THREE.InstancedMesh(boulderGeometry, this.rockMaterial, 360);
+    this.boulders = new THREE.InstancedMesh(boulderGeometry, this.rockMaterial, 430);
     this.boulders.name = 'canyonBoulders';
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 340; i++) {
       const z = hash2(i, 307) * 15500;
       const side = i % 2 ? -1 : 1;
       const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
@@ -956,9 +958,9 @@ export class CanyonRenderer {
     this.scene.add(this.boulders);
 
     const mesaGeometry = new THREE.CylinderGeometry(.42, 1, 1, 7, 3);
-    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 72);
+    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 100);
     this.mesas.name = 'backgroundMesas';
-    for (let i = 0; i < 52; i++) {
+    for (let i = 0; i < 70; i++) {
       const z = 500 + hash2(i, 401) * 14500;
       const side = i % 2 ? -1 : 1;
       const height = 170 + hash2(i, 409) * 480;
@@ -986,9 +988,9 @@ export class CanyonRenderer {
       spirePos.setZ(i, spirePos.getZ(i) * bulge);
     }
     spireGeometry.computeVertexNormals();
-    this.spires = new THREE.InstancedMesh(spireGeometry, this.rockMaterial, 220);
+    this.spires = new THREE.InstancedMesh(spireGeometry, this.rockMaterial, 290);
     this.spires.name = 'canyonSpires';
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 200; i++) {
       const z = 180 + hash2(i, 503) * 15100;
       const side = i % 2 ? -1 : 1;
       const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
@@ -1107,10 +1109,10 @@ export class CanyonRenderer {
         : [canyonRightEdge(z) + 3, deckY + h + 6, z];
       addBeam(group, anchor, [x, deckY + 6, z], 0.05, this.goldMaterial);
     }
-    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 96);
+    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 128);
     const dummy = new THREE.Object3D();
-    const plankLen = (zR - zL) / 96;
-    for (let i = 0; i < 96; i++) {
+    const plankLen = (zR - zL) / 128;
+    for (let i = 0; i < 128; i++) {
       const x = zL + plankLen * (i + 0.5);
       dummy.position.set(x, deckY + Math.sin(i * 0.55 + hash2(i, 7301) * 6) * 0.6, z);
       dummy.scale.set(plankLen, 1, 1);
@@ -1165,7 +1167,7 @@ export class CanyonRenderer {
     pool.frustumCulled = false;
     this.poolMaterial.uniforms.clockSec.value = 0;
     this.scene.add(pool);
-    const N = 720;
+    const N = 900;
     const positions = new Float32Array(N * 3);
     const speeds = new Float32Array(N);
     for (let i = 0; i < N; i++) {
@@ -1206,8 +1208,8 @@ export class CanyonRenderer {
         this._villageLights.push({ light: pl, base: 1.4, phase: hash2(c + i, 8109) * TAU });
         village.add(pl);
       }
-      // Troglodyte huts: 3 cabanes sombres avec lucarnes lumineuses
-      for (let h = 0; h < 3; h++) {
+      // Troglodyte huts: 4 cabanes sombres avec lucarnes lumineuses
+      for (let h = 0; h < 4; h++) {
         const hx = baseX + (h - 1) * 16 + (hash2(h, 8111) - 0.5) * 8;
         const hut = new THREE.Mesh(new THREE.BoxGeometry(9 + hash2(h, 8113), 6 + hash2(h, 8115), 8 + hash2(h, 8117)), this.rockMaterial);
         hut.position.set(hx, floorY(z) + 3, z + hash2(h, 8119) * 10);
@@ -1421,7 +1423,7 @@ export class CanyonRenderer {
       this.exhaustFlames.push(flame);
     }
 
-    // Rivets brodes sur le fuselage du heros : 144 rivets, une bague a chaque section.
+    // Rivets brodes sur le fuselage du heros : 168 rivets (14 sections x 12), une bague a chaque section.
     const rivetGeometry = new THREE.SphereGeometry(.022, 5, 4);
     for (const [z, rx, ry] of PLANE_SECTIONS) {
       for (let v = 0; v < 12; v++) {
