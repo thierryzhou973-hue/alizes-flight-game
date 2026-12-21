@@ -1,0 +1,248 @@
+// ALIZÉS — entrées immédiates : clavier physique AZERTY (ZQSD) / QWERTY (WASD+fleches)
+// reconnu d'emblée sur event.code, stick tactile flottant, molette proportionnelle, manette.
+// Chaque pression/contact declenche un feedback visuel (flash glow du canvas + vibration native)
+// et un retour joueur cinema sur chaque action.
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const expo = (v, power = 1.28) => Math.sign(v) * Math.pow(Math.abs(clamp(v, -1, 1)), power);
+
+// Retours tactiles par action (pattern vibrate native), glyphes d'affichage, couleurs de flash.
+const HAPTIC = { touch: [12, 24, 12], start: 22, restart: [40, 30, 40], pause: 14, mute: 10, next: 12, wheel: 6, gamepad: 16 };
+const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PAUSE', mute: 'SON', next: 'SUIVANT', help: 'AIDE', wheel: 'MOLETTE', gamepad: 'PAD' };
+const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)' };
+// Courbe analogique CONTINUE (plus de zone morte plate) : g(mag) = (1 - exp(-mag/s)) / (1 - e^(-1/s)),
+// s = clamp(dz, 0.02, 0.3). g(0)=0 et g(1)=1, dérivée continue partout => chaque impulsion tactile
+// (stick), manette (axes) ou clavier (ZQSD/WASD/flèches) répond dès la première magnitude :
+// plus de saut discret au sortir de la zone morte, micro-corrections lues immédiatement.
+function dzCurve(mag, dz) {
+  const s = clamp(dz, 0.02, 0.3);
+  if (mag <= 0) return 0;
+  return (1 - Math.exp(-mag / s)) / (1 - Math.exp(-1 / s));
+}
+function deadzone(x, y, dz) {
+  const mag = Math.hypot(x, y);
+  const g = dzCurve(mag, dz);
+  if (mag === 0) return [0, 0];
+  return [x * g / mag, y * g / mag];
+}
+// Approche exponentielle indépendante du framerate ; contre-braquage plus vif.
+function approach(current, target, attack, release, dt) {
+  const counter = target !== 0 && Math.sign(target) !== Math.sign(current) && current !== 0;
+  const rate = target === 0 ? release : attack * (counter ? 1.65 : 1);
+  return current + (target - current) * (1 - Math.exp(-dt * rate));
+}
+
+// Détection auto de la disposition physique clavier (ZQSD AZERTY vs WASD+fleches QWERTY).
+function detectedLayoutName(codes) {
+  const azerty = codes.has('KeyZ') || codes.has('KeyQ');
+  const qwerty = ['KeyA', 'KeyS', 'KeyD', 'KeyW', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].some((c) => codes.has(c));
+  if (azerty && qwerty) return 'MIXED';
+  if (azerty) return 'AZERTY';
+  if (qwerty) return 'QWERTY';
+  return 'none';
+}
+
+export class FlightInput {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.keys = new Set();       // event.key (actions)
+    this.codes = new Set();      // event.code (positions physiques, AZERTY/QWERTY)
+    this.turnAxis = 0;           // clavier lissé -1..1
+    this.pitchAxis = 0;
+    this.mousePitch = 0;         // canal tangage pointeur (flight.js l'ajoute)
+    this.stickTurn = 0;
+    this.wheelThrottle = 0;      // impulsion molette à décroissance douce
+    this.pointers = new Map();   // pointerId -> {x,y,role}
+    this.stick = { active: false, originX: 0, originY: 0, x: 0, y: 0, radius: 120 };
+    this.touchBoost = false;
+    this.padButtons = new Set();
+    this.source = 'keyboard';
+    this.touchPulse = 0;          // impulsion de retour immédiat au premier touch (stick), décroît dans sample()
+    this.actionFlash = { kind: '', glyph: '', t: 0 };
+    this._prevKb = { turn: 0, pitch: 0 };
+    this.detectedLayout = 'none';
+    this.layoutGlyphs = [];
+    this._prevGlow = '';
+    this._flashTimer = null;
+    this.onAction = () => {};
+    this.bind();
+  }
+
+  bind() {
+    window.addEventListener('keydown', (event) => {
+      const key = event.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+      if (!event.repeat && !this.keys.has(key)) {
+        if (key === 'enter' || key === ' ') this.actOn('start', GLYPHS.start);
+        if (key === 'r') this.actOn('restart', GLYPHS.restart);
+        if (key === 'p' || key === 'escape') this.actOn('pause', GLYPHS.pause);
+        if (key === 'm') this.actOn('mute', GLYPHS.mute);
+        if (key === 'n') this.actOn('next', GLYPHS.next);
+        if (key === 'h') this.actOn('help', GLYPHS.help);
+      }
+      this.keys.add(key);
+      this.codes.add(event.code);
+      this.detectedLayout = detectedLayoutName(this.codes);
+      this.source = 'keyboard';
+    });
+    window.addEventListener('keyup', (event) => {
+      this.keys.delete(event.key.toLowerCase());
+      this.codes.delete(event.code);
+    });
+    const reset = () => {
+      this.keys.clear(); this.codes.clear(); this.pointers.clear();
+      this.stick.active = false; this.touchBoost = false; this.touchPulse = 0;
+      this.detectedLayout = 'none'; this.layoutGlyphs = [];
+      this.actionFlash = { kind: '', glyph: '', t: 0 };
+      this._prevKb = { turn: 0, pitch: 0 };
+      this._prevGlow = '';
+      if (this._flashTimer) { clearTimeout(this._flashTimer); this._flashTimer = null; }
+      this.canvas.classList.remove('dragging');
+    };
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+
+    this.canvas.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      this.canvas.setPointerCapture?.(event.pointerId);
+      const role = this.pointers.size === 0 ? 'stick' : 'boost';
+      this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, role });
+      if (role === 'stick') {
+        const radius = clamp(Math.min(innerWidth, innerHeight) * .19, 84, 150);
+        this.stick = { active: true, originX: event.clientX, originY: event.clientY, x: 0, y: 0, radius };
+        this.canvas.classList.add('dragging');
+        this.source = event.pointerType === 'touch' ? 'touch' : 'mouse';
+        // Retour IMMÉDIAT au premier contact tactile : impulsion de feedback + micro-vibration 6 ms.
+        this.touchPulse = 1;
+        this.actOn('touch', GLYPHS.touch);
+        if (event.pointerType === 'touch' && navigator.vibrate) navigator.vibrate(HAPTIC.touch);
+      } else {
+        this.touchBoost = true; // second doigt maintenu = boost
+      }
+    });
+    window.addEventListener('pointermove', (event) => {
+      const pointer = this.pointers.get(event.pointerId);
+      if (!pointer) return;
+      pointer.x = event.clientX; pointer.y = event.clientY;
+      if (pointer.role !== 'stick') return;
+      // Stick flottant : position relative à l'origine du toucher (stable,
+      // contrairement aux deltas par événement qui tremblaient).
+      const rawX = (event.clientX - this.stick.originX) / this.stick.radius;
+      const rawY = (event.clientY - this.stick.originY) / this.stick.radius;
+      const [x, y] = deadzone(rawX, rawY, .02);
+      this.stick.x = x; this.stick.y = y;
+    });
+    const releasePointer = (event) => {
+      const pointer = this.pointers.get(event.pointerId);
+      if (!pointer) return;
+      this.pointers.delete(event.pointerId);
+      if (pointer.role === 'stick') {
+        this.stick.active = false; this.stick.x = 0; this.stick.y = 0;
+        this.canvas.classList.remove('dragging');
+      }
+      this.touchBoost = [...this.pointers.values()].some((p) => p.role === 'boost');
+    };
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
+
+    window.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
+      // Proportionnel au geste (trackpad fin, molette crantée franche),
+      // soutenu ~0,5 s au lieu d'une frame quasi invisible.
+      this.wheelThrottle = clamp(this.wheelThrottle - (event.deltaY * unit) / 260, -1.7, 1.7);
+      this.actOn('wheel', GLYPHS.wheel);
+    }, { passive: false });
+  }
+
+  keyboardAxes() {
+    const has = (...codes) => codes.some((code) => this.codes.has(code));
+    // Positions physiques : Z Q S D en AZERTY (ZQSD), WASD + flèches en QWERTY.
+    const turn = (has('ArrowRight', 'KeyD') ? 1 : 0) - (has('ArrowLeft', 'KeyA', 'KeyZ', 'KeyQ') ? 1 : 0);
+    const pitch = (has('ArrowUp', 'KeyW', 'KeyQ') ? 1 : 0) - (has('ArrowDown', 'KeyS', 'KeyM') ? 1 : 0);
+    return { turn, pitch };
+  }
+
+  // Feedback joueur immediate: action declenchee -> glyphes/haptique/glow du canvas.
+  actOn(action, glyph) {
+    this.onAction(action);
+    this.flashAction(action, glyph);
+  }
+
+  flashAction(action, glyph) {
+    this.actionFlash = { kind: action, glyph: glyph || GLYPHS[action] || '', t: performance.now() };
+    if (navigator.vibrate) navigator.vibrate(HAPTIC[action] || 8);
+    this._pulseGlow(action);
+  }
+
+  _pulseGlow(action) {
+    const c = FLASH_COLORS[action] || 'rgba(233,154,88,.85)';
+    if (!this._prevGlow) this._prevGlow = this.canvas.style.boxShadow || '';
+    this.canvas.style.boxShadow = `0 0 0 2px ${c}, 0 0 32px 5px ${c}`;
+    clearTimeout(this._flashTimer);
+    this._flashTimer = setTimeout(() => {
+      this.canvas.style.boxShadow = this._prevGlow;
+      this._prevGlow = '';
+    }, 420);
+  }
+
+  gamepadAxes() {
+    const pads = navigator.getGamepads?.() ?? [];
+    for (const pad of pads) {
+      if (!pad?.connected) continue;
+      const [x, y] = deadzone(pad.axes[0] ?? 0, pad.axes[1] ?? 0, .04); // dz réduit (0.04) : la manette répond dès la plus petite déviation tactile
+      const pressed = (i) => pad.buttons[i]?.pressed ?? false;
+      const edge = (i, action, glyph) => {
+        const wasDown = pressed(i);
+        if (wasDown && !this.padButtons.has(i)) this.actOn(action, glyph);
+        if (wasDown) this.padButtons.add(i); else this.padButtons.delete(i);
+      };
+      edge(9, 'pause', GLYPHS.pause); edge(0, 'start', GLYPHS.start); edge(3, 'restart', GLYPHS.restart);
+      const throttle = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
+      if (x || y || throttle || pressed(0) || pressed(2)) this.source = 'gamepad';
+      return { turn: expo(x, 1.35), pitch: expo(-y, 1.35), throttle, boost: pressed(0) || pressed(2) };
+    }
+    return { turn: 0, pitch: 0, throttle: 0, boost: false };
+  }
+
+  sample(dt = 1 / 60) {
+    dt = clamp(dt, .001, .05);
+    const kb = this.keyboardAxes();
+    // Premiere pression physique : axe cible atteint en premiere frame (zero frame d'attaque).
+    if (this._prevKb.turn === 0 && kb.turn !== 0) this.turnAxis = clamp(kb.turn, -1, 1);
+    if (this._prevKb.pitch === 0 && kb.pitch !== 0) this.pitchAxis = clamp(kb.pitch, -1, 1);
+    this._prevKb = { turn: kb.turn, pitch: kb.pitch };
+    // Attaque franche, relachement plus vif : réponse AZERTY/QWERTY immédiate, sans effet « savon ».
+    this.turnAxis = approach(this.turnAxis, kb.turn, 13.5, 17, dt);
+    this.pitchAxis = approach(this.pitchAxis, kb.pitch, 12.5, 16, dt);
+
+    // Stick : suivi rapide mais filtré (anti-tremblement du doigt).
+    const stickTargetTurn = this.stick.active ? this.stick.x : 0;
+    const stickTargetPitch = this.stick.active ? -this.stick.y * .52 : 0;
+    this.stickTurn = approach(this.stickTurn, stickTargetTurn, 14, 16, dt);
+    this.mousePitch = approach(this.mousePitch, stickTargetPitch, 12, 14, dt);
+
+    const pad = this.gamepadAxes();
+    this.wheelThrottle *= Math.exp(-dt * 2.1);
+    const stickMag = this.stick.active ? Math.hypot(this.stick.x, this.stick.y) : 0;
+    // Impulsion de retour tactil décroissante (réponse immédiate au premier touch).
+    this.touchPulse *= Math.exp(-dt * 5.5);
+    if (this.touchPulse < 1e-3) this.touchPulse = 0;
+
+    const throttleKeys = (this.keys.has('shift') ? 1 : 0) - (this.keys.has('control') ? 1 : 0);
+    return {
+      turn: clamp(expo(this.turnAxis, 1.22) + this.stickTurn + pad.turn, -1, 1),
+      pitch: clamp(expo(this.pitchAxis, 1.22) + pad.pitch, -1, 1),
+      mousePitch: clamp(this.mousePitch, -.55, .55),
+      throttle: clamp(throttleKeys + this.wheelThrottle + pad.throttle, -1.8, 1.8),
+      boost: this.keys.has(' ') || this.keys.has('e') || this.touchBoost || pad.boost,
+      record: this.keys.has('r'),
+      stick: { ...this.stick, intensity: stickMag, pulse: this.touchPulse },
+      source: this.source,
+      layout: this.detectedLayout,
+      actionFlash: { ...this.actionFlash },
+    };
+  }
+
+  // Compatibilité : l'impulsion molette décroît dans sample(), rien à consommer.
+  consumeThrottle() {}
+}

@@ -1,71 +1,223 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05070d">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070d18'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23ffb45c' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%232ff0e0'/%3E%3C/svg%3E">
-<title>ALIZÉS v7 — Campagne Ray-Traced</title>
-<meta name="description" content="ALIZÉS v7.0 — une campagne de vol ray-traced en quatre secteurs : anneaux, énergie, portes FPV, coque, trafic. Ray tracing WebGPU avec repli WebGL2.">
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0; height: 100%;
-    background: #05070d;
-    overflow: hidden;
-    font-family: "Inter", "Helvetica Neue", system-ui, -apple-system, sans-serif;
-    color: #eaf4f7;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #stage {
-    position: fixed; inset: 0;
-    display: grid; place-items: center;
-    background: radial-gradient(circle at 50% 45%, #0b1424 0%, #05070d 65%);
-  }
-  .layer {
-    position: absolute;
-    display: block;
-    touch-action: none;
-    outline: none;
-  }
-  /* Visible scene: the WebGL2 canvas, or the WebGPU canvas when ray tracing is on. */
-  #gl, #gpu {
-    box-shadow: 0 30px 120px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.05);
-    border-radius: 2px;
-  }
-  #gpu { display: none; }
-  /* Inactive source canvas stays in the DOM (opacity 0) so WebGL keeps rendering
-     into it when WebGPU copies from it every frame. */
-  #gl.rtosource { opacity: 0; pointer-events: none; box-shadow: none; }
-  #hud { pointer-events: none; }
-  #fallback {
-    position: fixed; inset: 0; display: none;
-    place-items: center; text-align: center; padding: 32px;
-    font-size: 15px; line-height: 1.6; color: #9fb2c4;
-  }
-  #fallback strong { display: block; font-size: 20px; color: #eaf4f7; margin-bottom: 8px; }
-  noscript #fallback { display: grid; }
-  #rotate {
-    display: none; position: fixed; left: 0; right: 0; bottom: 18px;
-    text-align: center; font-size: 13px; letter-spacing: 1.4px;
-    color: rgba(234,244,247,0.72); pointer-events: none;
-  }
-  @media (orientation: portrait) and (max-width: 760px) {
-    #rotate { display: block; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#050e13">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="ALIZÉS — La Traversée. Course aérienne libre, dure et précise, dans les canyons de cuivre : vent, anneaux, crash. Quatre secteurs, aucune seconde chance.">
+  <meta name="author" content="ALIZÉS">
+  <meta name="referrer" content="no-referrer">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ALIZÉS">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="ALIZÉS — La Traversée">
+  <meta property="og:description" content="Vole bas. Le sel marque les erreurs. Course aérienne dans les canyons de cuivre.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ALIZÉS — La Traversée">
+  <meta name="twitter:description" content="Vole bas. Le sel marque les erreurs.">
+  <!-- Hors ligne par construction : aucune origine externe, aucun connect. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2308151c'/%3E%3Cpath d='M8 36 30 26l26 7-24 5z' fill='%23f4d9ad'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23e99a58' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- Perf : casse la cascade d'imports (game -> renderer -> three) en
+       fetchant tout le graphe local en parallèle. Zéro réseau externe. -->
+  <link rel="preload" as="script" href="./vendor/three.min.js" fetchpriority="high">
+  <link rel="modulepreload" href="./src/game.js">
+  <link rel="modulepreload" href="./src/renderer.js">
+  <link rel="modulepreload" href="./src/visual-overhaul.js">
+  <link rel="modulepreload" href="./src/flight.js">
+  <link rel="modulepreload" href="./src/campaign.js">
+  <link rel="modulepreload" href="./src/world.js">
+  <link rel="modulepreload" href="./src/hud.js">
+  <link rel="modulepreload" href="./src/input.js">
+  <link rel="modulepreload" href="./src/audio.js">
+  <link rel="modulepreload" href="./src/records.js">
+  <title>ALIZÉS — La Traversée</title>
+  <style>
+    :root{
+      color-scheme:dark;
+      --ink:#f2e7cf; --dim:rgba(242,231,207,.58); --copper:#e99a58;
+      --copper-hi:#f4d9ad; --deep:#050e13;
+      --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
+      --sans:"Avenir Next","Trebuchet MS",system-ui,-apple-system,sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--deep)}
+    body{
+      position:fixed;inset:0;display:grid;place-items:center;
+      font-family:var(--sans);color:var(--ink);
+      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+      -webkit-tap-highlight-color:transparent;overscroll-behavior:none;
+      touch-action:none;
+      background:
+        radial-gradient(ellipse 120% 70% at 50% 108%,rgba(185,92,38,.28),transparent 60%),
+        radial-gradient(ellipse at 50% 28%,#17333a 0%,#061116 68%);
+    }
+    /* Cadre 16:9 exact (le rendu interne reste 1280x720), dvh/dvw pour
+       suivre la barre d'adresse mobile sans saut de layout. */
+    #frame{
+      position:relative;contain:layout paint;
+      width:min(100vw,calc(100vh*16/9));
+      width:min(100dvw,calc(100dvh*16/9));
+      aspect-ratio:16/9;
+      box-shadow:0 0 0 1px rgba(244,217,173,.10),0 30px 90px rgba(0,0,0,.65);
+    }
+    canvas{display:block;width:100%;height:100%;background:#07151b;cursor:crosshair;touch-action:none}
+    canvas.dragging{cursor:grabbing}
+    canvas:focus-visible{outline:1px solid var(--copper);outline-offset:-1px}
+
+    /* ---- Écran titre cinéma : cadre DOM par-dessus le titre canvas.
+       pointer-events:none partout : le tap/clic de démarrage atteint
+       toujours le canvas (input.js écoute pointerdown dessus). ---- */
+    #cine{position:absolute;inset:0;pointer-events:none;overflow:hidden;
+      opacity:0;transition:opacity 1.1s ease .15s}
+    body.ready #cine{opacity:1}
+    body.playing #cine{opacity:0;transition-duration:.45s;transition-delay:0s}
+    #cine::after{ /* vignette statique, aucun filtre coûteux */
+      content:"";position:absolute;inset:0;
+      box-shadow:inset 0 0 18vmin rgba(2,7,10,.72),inset 0 -12vmin 14vmin rgba(2,7,10,.45);
+    }
+    .bar{position:absolute;left:0;right:0;height:6.2%;background:#02070a;z-index:2;
+      transform:scaleY(1);transition:transform 1.2s cubic-bezier(.7,0,.2,1)}
+    .bar.top{top:0;transform-origin:top}
+    .bar.bot{bottom:0;transform-origin:bottom}
+    body.playing .bar{transform:scaleY(.32)}
+    .bar::after{content:"";position:absolute;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(233,154,88,.55),transparent)}
+    .bar.top::after{bottom:0}.bar.bot::after{top:0}
+    /* Crédits DANS la bande letterbox : zéro chevauchement avec le HUD canvas. */
+    .credit{position:absolute;z-index:3;top:0;height:6.2%;display:flex;align-items:center;
+      font-size:clamp(8px,1.02vw,12px);letter-spacing:.34em;color:var(--dim);
+      text-transform:uppercase;white-space:nowrap}
+    .credit.l{left:max(3.2%,env(safe-area-inset-left))}
+    .credit.r{right:max(3.2%,env(safe-area-inset-right))}
+    .credit b{font-family:var(--serif);font-weight:400;letter-spacing:.42em;color:var(--ink)}
+    .credit i{font-style:normal;color:var(--copper);margin:0 .9em}
+    #tagline{position:absolute;z-index:3;left:50%;bottom:calc(6.2% + 2.2vmin);
+      transform:translateX(-50%);font-family:var(--serif);font-style:italic;
+      font-size:clamp(11px,1.55vw,19px);letter-spacing:.14em;color:rgba(244,217,173,.88);
+      white-space:nowrap;text-shadow:0 2px 16px rgba(0,0,0,.85)}
+
+    #hint{position:absolute;z-index:4;left:50%;bottom:1.9%;transform:translateX(-50%);
+      color:var(--dim);font-size:clamp(8px,.95vw,12px);letter-spacing:.22em;
+      white-space:nowrap;pointer-events:none;opacity:1;transition:opacity .6s ease;
+      text-transform:uppercase}
+    #hint.hidden{opacity:0}
+    body:not(.ready) #hint{opacity:0}
+
+    /* ---- Chargement ---- */
+    #loader{position:fixed;inset:0;z-index:10;display:grid;place-items:center;
+      pointer-events:none;text-align:center;padding:24px;
+      background:
+        radial-gradient(ellipse 90% 55% at 50% 112%,rgba(185,92,38,.32),transparent 62%),
+        linear-gradient(#040b10,#071820 55%,#040b10);
+      transition:opacity .8s ease,visibility .8s}
+    body.ready #loader{opacity:0;visibility:hidden}
+    #loader .ring{width:92px;height:92px;margin:0 auto 26px;border-radius:50%;
+      border:1px solid rgba(233,154,88,.35);position:relative;
+      animation:breathe 2.6s ease-in-out infinite}
+    #loader .ring::before{content:"";position:absolute;inset:9px;border-radius:50%;
+      border-top:1px solid var(--copper-hi);animation:spin 1.5s linear infinite}
+    #loader .ring::after{content:"";position:absolute;left:14px;right:14px;top:50%;height:1px;
+      background:linear-gradient(90deg,transparent,var(--copper-hi),transparent);
+      transform:rotate(-9deg)}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes breathe{50%{transform:scale(1.045)}}
+    #loader h1{margin:0;font-family:var(--serif);font-weight:400;
+      font-size:clamp(34px,8vw,64px);letter-spacing:.46em;text-indent:.46em;color:var(--ink)}
+    #loader .sub{margin:12px 0 34px;font-size:11px;letter-spacing:.5em;text-indent:.5em;
+      color:var(--dim);text-transform:uppercase}
+    #track{width:min(320px,72vw);height:1px;margin:0 auto;background:rgba(242,231,207,.16)}
+    #fill{height:100%;width:8%;background:linear-gradient(90deg,var(--copper),var(--copper-hi));
+      transition:width .5s ease;animation:creep 9s ease-out forwards}
+    @keyframes creep{to{width:82%}}
+    body.ready #fill{animation:none;width:100%}
+    #status{margin-top:16px;font-size:10px;letter-spacing:.34em;text-indent:.34em;
+      color:var(--dim);text-transform:uppercase}
+    body.failed #status{color:#e88a6a;letter-spacing:.14em;text-indent:0;text-transform:none;
+      font-size:13px;max-width:42ch;line-height:1.6}
+    body.failed #fill{animation:none;width:100%;background:#e88a6a}
+
+    /* Portrait tactile : le 16:9 devient minuscule, on le dit. */
+    #rotate{display:none}
+    @media (orientation:portrait) and (pointer:coarse){
+      #rotate{display:block;position:fixed;z-index:9;left:50%;
+        bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+        padding:10px 18px;border:1px solid rgba(233,154,88,.45);border-radius:999px;
+        background:rgba(4,11,16,.82);color:var(--copper-hi);pointer-events:none;
+        font-size:11px;letter-spacing:.26em;text-transform:uppercase;white-space:nowrap}
+      .credit.r,#tagline{display:none}
+      #hint{white-space:normal;text-align:center;width:92%;line-height:1.9}
+    }
+    @media (max-height:420px){.credit{display:none}#tagline{bottom:calc(6.2% + 1vmin)}}
+    @media (prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation:none!important;transition-duration:.01s!important}
+    }
+    noscript{position:fixed;inset:0;z-index:20;display:grid;place-items:center;
+      background:#061116;color:var(--ink);padding:30px;text-align:center;
+      font-family:var(--serif);letter-spacing:.08em}
+  </style>
 </head>
 <body>
-  <div id="stage">
-    <canvas id="gl" class="layer" width="1280" height="720" aria-label="ALIZÉS v7, jeu de pilotage ray-traced"></canvas>
-    <canvas id="gpu" class="layer" width="1280" height="720" aria-hidden="true"></canvas>
-    <canvas id="hud" class="layer" width="1280" height="720" aria-hidden="true"></canvas>
+  <main id="frame">
+    <canvas id="view" width="1280" height="720" tabindex="0"
+      aria-label="ALIZÉS, course aérienne dans les canyons de cuivre. Entrée pour décoller, flèches ou glisser pour piloter."></canvas>
+    <div id="cine" aria-hidden="true">
+      <div class="bar top"></div><div class="bar bot"></div>
+      <div class="credit l"><b>ALIZÉS</b><i>—</i>La Traversée</div>
+      <div class="credit r">04 Secteurs<i>·</i>Vent<i>·</i>Anneaux<i>·</i>Crash</div>
+      <div id="tagline">« Vole bas. Le sel marque les erreurs. »</div>
+    </div>
+    <div id="hint">Maintenir + glisser pour incliner · Molette : gaz · M : son</div>
+  </main>
+  <div id="rotate">Tournez l'appareil — format cinéma 16:9</div>
+  <div id="loader" role="status" aria-live="polite">
+    <div>
+      <div class="ring" aria-hidden="true"></div>
+      <h1>ALIZÉS</h1>
+      <p class="sub">La Traversée</p>
+      <div id="track"><div id="fill"></div></div>
+      <p id="status">Préparation du vol</p>
+    </div>
   </div>
-  <div id="rotate">TOURNE TON TÉLÉPHONE POUR PILOTER À L’HORIZONTALE</div>
-  <noscript>
-    <div id="fallback"><div><strong>JavaScript requis</strong>ALIZÉS v7 tourne entièrement dans le navigateur.</div></div>
-  </noscript>
-  <script type="module" src="./src/main.js"></script>
+  <noscript>JavaScript est nécessaire pour piloter ALIZÉS.</noscript>
+  <script>
+    // Coquille titre/chargement uniquement : aucun état de jeu, aucun réseau.
+    (function () {
+      var body = document.body, status = document.getElementById('status');
+      var shot = new URLSearchParams(location.search).has('shot');
+      if (shot) body.classList.add('ready'); // captures : jamais de loader
+      var done = false;
+      window.__alizesReady = function () {
+        if (done) return; done = true;
+        status.textContent = 'Prêt';
+        // Deux frames : le titre canvas est peint avant de lever le voile.
+        requestAnimationFrame(function () { requestAnimationFrame(function () {
+          body.classList.add('ready');
+          setTimeout(function () { var l = document.getElementById('loader'); if (l) l.remove(); }, 1000);
+        }); });
+      };
+      window.__alizesFail = function () {
+        if (done) return; done = true;
+        body.classList.add('failed');
+        status.textContent = 'Le vol n\u2019a pas pu démarrer. Rechargez la page — aucun réseau n\u2019est requis.';
+      };
+      setTimeout(function () { if (!done && !shot) window.__alizesFail(); }, 15000);
+      // Décollage (tap/clic/touche de start) : le cadre cinéma se retire.
+      // Échap = retour titre dans game.js : on le réaffiche.
+      addEventListener('pointerdown', function () { if (body.classList.contains('ready')) body.classList.add('playing'); }, { passive: true });
+      addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') body.classList.remove('playing');
+        else if (e.key === 'Enter' || e.key === ' ') body.classList.add('playing');
+      });
+    })();
+  </script>
+  <script type="module" src="./src/game.js"
+    onload="window.__alizesReady&&window.__alizesReady()"
+    onerror="window.__alizesFail&&window.__alizesFail()"></script>
 </body>
 </html>
