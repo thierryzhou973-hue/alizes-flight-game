@@ -30,8 +30,6 @@ const COMMANDS = Object.freeze([
   ['nitroFill', 'REMPLISSAGE NITRO: tank cyan remonte pendant TONNEAU hold (~6-14/s, anneau 2, flash cyan)'],
   ['boostHold', 'HOLD BOOST: maintien continu mesurable maxBoostHoldMs, anneau 4, vibration [22,30,40], front de boostEdge boostPressesKb/boostPressesPad/boostPressesTouch'],
 ]);
-const HELP_TEXT = buildHelpText();
-
 // Tables de disposition physique clavier (event.code) - source unique des rubriques aide.
 const AZERTY_KEYMAP = Object.freeze([
   ['KeyZ', 'ZQ volant gauche'],
@@ -62,6 +60,7 @@ const QWERTY_KEYMAP = Object.freeze([
   ['KeyF', 'FREIN'],
   ['M', 'SON on/off'],
 ]);
+const HELP_TEXT = buildHelpText();
 
 function buildHelpText() {
   const fmt = (entries) => entries.map(([k, v]) => `${k} -> ${v}`).join(', ');
