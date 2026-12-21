@@ -23,48 +23,11 @@ function passiveInput() {
 }
 
 function pilotedInput(s) {
-  const a = s.air;
-  const ring = nextRing(s);
-  // Cible latérale : anneau, bornée par le centre du canyon en anticipation
-  // pour ne pas couper les parois dans les virages serrés.
-  // Pure-pursuit : point de visée à 170 devant sur la ligne centrale,
-  // tiré vers l'anneau quand il approche (canyon effectif : ±~60 seulement).
-  const aimZ = ring && ring.z - a.z < 220 ? Math.max(a.z + 50, ring.z) : a.z + 220;
-  // Centre réel du corridor (wobble des parois inclus), comme un humain le voit.
-  let targetX = (canyonLeftEdge(aimZ) + canyonRightEdge(aimZ)) / 2;
-  let targetY = floorY(a.z) + 64;
-  let dzRing = 240;
-  if (ring) {
-    dzRing = Math.max(1, ring.z - a.z);
-    const w = clamp(1 - dzRing / 550, 0, 0.85);
-    targetX = targetX * (1 - w) + ring.x * w;
-    targetY = ring.y;
-  }
-  // Certains centres d'anneaux sont hors corridor sûr : borner la visée
-  // à 30 des parois au point visé (rayon d'anneau ~100, collecte facile).
-  targetX = clamp(targetX, canyonLeftEdge(aimZ) + 18, canyonRightEdge(aimZ) - 18);
-  // Cap désiré : on regarde 1,4 s devant pour anticiper la courbure du canyon.
-  const lookZ = Math.min(aimZ, a.z + Math.max(90, a.speed * 1.4));
-  const desiredHeading = Math.atan2(targetX - a.x, Math.max(40, lookZ - a.z));
-  const headingErr = wrapPi(desiredHeading - a.heading);
-  // Cascade : cap -> inclinaison désirée, puis inclinaison -> manche.
-  // L'avion vire au roulis (yawRate ~ tan(roll)), le manche commande le roulis.
-  const desiredRoll = clamp(headingErr * 2.6 - a.yawRate * 0.55, -0.95, 0.95);
-  const turn = clamp((desiredRoll - a.roll) * 3.2 - a.rollRate * 0.6, -1, 1);
-
-  // Pitch : vitesse verticale requise pour rejoindre l'altitude de l'anneau.
-  const timeToRing = clamp(dzRing / Math.max(60, a.speed), 0.4, 6);
-  let wantedVy = clamp((targetY - a.y) / timeToRing, -38, 38);
-  // Sécurité sol : remonter franchement si trop bas.
-  const alt = a.y - floorY(a.z);
-  if (alt < 34) wantedVy = Math.max(wantedVy, 26);
-  const pitchNeeded = Math.asin(clamp(wantedVy / Math.max(40, a.speed * 0.68), -0.6, 0.6));
-  const pitch = clamp(pitchNeeded / 0.5, -1, 1); // pitchWanted = pitchInput * 0.5
-
-  // Vitesse cible ~118 : assez rapide pour le chrono, assez lente pour tourner.
-  const throttle = clamp((118 - a.speed) / 38, -1, 1);
-
-  return { turn, pitch, throttle, mousePitch: 0, boost: false };
+  const a=s.air, ring=nextRing(s);
+  const tx=ring?ring.x*.5+centerX(a.z+400)*.5:centerX(a.z+400);
+  return {turn:clamp((tx-a.x)/80-(a.vx||0)/120,-1,1),
+          pitch:ring?clamp((ring.y-a.y)/30,-1,1):0,
+          throttle:0,mousePitch:0,boost:false};
 }
 
 function run(name, inputFn) {
