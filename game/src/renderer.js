@@ -24,8 +24,19 @@ const FLOOR_TEX_SIZE = 1536;
 const WING_GRAIN_SIZE = 1024;
 const FUSELAGE_GRAIN_SIZE = 2600;
 
-const WALL_COLUMNS = [0, .025, .06, .11, .18, .27, .38, .5, .63, .76, .88, .945, 1];
-const WALL_LIFT = [-14, 6, 26, 58, 102, 156, 218, 286, 356, 424, 482, 528, 604];
+// Parois monumentales : 18 colonnes de strates (+38 %) contre 13, crêtes de
+// 18 marches de plus (max 764 m contre 604 m) pour des marches lisibles en gros plan.
+const WALL_COLUMNS = [0, .02, .05, .09, .14, .19, .26, .33, .41, .48, .55, .63, .71, .78, .86, .93, .965, 1];
+const WALL_LIFT = [-18, 4, 14, 28, 46, 68, 94, 126, 164, 208, 258, 314, 376, 444, 518, 598, 684, 764];
+
+// Set-pieces monumentaux positionnees a des z fixes du canyon (deterministes).
+const ARCH_Z = [1900, 4100, 6200, 8200, 10400, 12700];
+const RUIN_ARCH_Z = [4600, 11600];
+const BRIDGE_Z = 7200;
+const WATERFALL_Z = 10450;
+const VILLAGE_Z = [2700, 6400, 9900, 13600];
+const GODRAY_COUNT = 6;
+const FUSELAGE_RIVETS = 96;
 
 function colorFromHex(hex) {
   return globalThis.THREE ? new globalThis.THREE.Color(hex) : null;
@@ -375,12 +386,15 @@ function paintDecalTexture(ctx, size) {
   ctx.fillRect(size * .16, size * .7, size * .68, 4);
 }
 
+// Sections du fuselage du heros (reprenant createPlaneGeometry pour rivets).
+const PLANE_SECTIONS = [
+  [-4.95, .045, .07], [-4.6, .18, .23], [-4.15, .34, .38], [-3.55, .48, .5],
+  [-2.6, .54, .58], [-1.25, .58, .62], [.2, .57, .59], [1.55, .52, .55],
+  [2.75, .46, .5], [3.65, .39, .45], [4.22, .27, .33], [4.55, .12, .16],
+];
+
 function createPlaneGeometry(THREE) {
-  const sections = [
-    [-4.95, .045, .07], [-4.6, .18, .23], [-4.15, .34, .38], [-3.55, .48, .5],
-    [-2.6, .54, .58], [-1.25, .58, .62], [.2, .57, .59], [1.55, .52, .55],
-    [2.75, .46, .5], [3.65, .39, .45], [4.22, .27, .33], [4.55, .12, .16],
-  ];
+  const sections = PLANE_SECTIONS;
   const radial = 18;
   const positions = [];
   const uvs = [];
@@ -492,9 +506,9 @@ export class CanyonRenderer {
       this.renderer.setSize(this.width, this.height, false);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.14;
+            this.renderer.toneMappingExposure = 1.30;
       this._exposureBase = this.renderer.toneMappingExposure;
-      this._sunBaseIntensity = 4.6;
+      this._sunBaseIntensity = 5.8;
       this._hemiBaseIntensity = 0.82;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -516,6 +530,7 @@ export class CanyonRenderer {
       this._buildLighting();
       this._buildTerrain();
       this._buildWorldDetail();
+      this._buildSetPieces();
       this._buildHero();
       this._buildTrails();
       this._buildSpeedStreaks();
@@ -580,7 +595,22 @@ export class CanyonRenderer {
     this.tealMaterial = new THREE.MeshPhysicalMaterial({ color: 0x24494e, metalness: .42, roughness: .3, clearcoat: .5, clearcoatRoughness: .25, side: THREE.DoubleSide });
     this.darkMaterial = new THREE.MeshStandardMaterial({ color: 0x16262a, metalness: .72, roughness: .32 });
     this.glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0x8ac7c3, metalness: .1, roughness: .08, clearcoat: 1, clearcoatRoughness: .04, transparent: true, opacity: .7, side: THREE.DoubleSide });
+        this.archMaterial = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: .95, metalness: .02, side: THREE.DoubleSide });
     this.engineGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xffad65, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
+    // Cascade et bassin d'eau de la cascade monumentale (shaders procéduraux).
+    this.waterfallMaterial = new THREE.ShaderMaterial({
+      uniforms: { clockSec: { value: 0 }, cascadeH: { value: 900 } },
+      vertexShader: 'varying vec3 vPos; uniform float cascadeH; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float clockSec; uniform float cascadeH; varying vec3 vPos;\nvoid main(){\n  float t = clamp(vPos.y / max(cascadeH, 1.0) + 0.5, 0.0, 1.0);\n  vec3 col = mix(vec3(0.80,0.94,1.0), vec3(0.22,0.50,0.72), t);\n  float streak = 0.85 + 0.15 * sin(vPos.y * 0.5 + clockSec * 5.5);\n  float foam = smoothstep(0.86, 1.0, t) * 0.9;\n  gl_FragColor = vec4(col * streak + vec3(1.0, 0.97, 0.86) * foam, clamp(t * 0.72 + foam * 0.3, 0.0, 0.8));\n}',
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.poolMaterial = new THREE.ShaderMaterial({
+      uniforms: { clockSec: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vWP; uniform float clockSec; void main(){ vUv = uv; vWP = position; vec3 p = position; p.y += sin(p.x * 0.5 + clockSec * 1.05) * 0.2 + sin(p.z * 0.38 + clockSec * 0.8) * 0.14; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'uniform float clockSec; varying vec2 vUv; void main(){ float dither = fract(sin(dot(floor(vUv * 40.0), vec2(12.9898, 78.233))) * 43758.5453); vec3 caust = vec3(0.16, 0.42, 0.58) + vec3(0.30, 0.72, 0.95) * smoothstep(0.45, 0.55, dither); float foam = smoothstep(0.5, 0.58, abs(sin(clockSec * 2.0 + vUv.x * 11.0))); gl_FragColor = vec4(caust + vec3(0.9, 0.97, 1.0) * foam * 0.25, 0.85); }',
+      transparent: true, depthWrite: false,
+    });
+    this.caveMaterial = new THREE.MeshBasicMaterial({ color: 0x140c08, emissive: 0xffb15c, emissiveIntensity: 1.3, side: THREE.DoubleSide });
     this.decalMaterial = new THREE.MeshBasicMaterial({ map: makeCanvasTexture(paintDecalTexture, 512), transparent: true, depthWrite: false, side: THREE.DoubleSide });
     // Métal héros : grain strié fuselage + ailes + reflet cockpit (fusion vague 7+).
     this.fuselageGrain = makeCanvasTexture(paintFuselageGrain, FUSELAGE_GRAIN_SIZE, true);
@@ -593,8 +623,8 @@ export class CanyonRenderer {
     this.hullMaterial.roughness = 0.2;
     this.hullMaterial.clearcoat = 0.9;
     this.hullMaterial.clearcoatRoughness = 0.11;
-    this.wingMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x74563c, map: this.wingGrain, metalness: 0.58, roughness: 0.26,
+        this.wingMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x74563c, map: this.wingGrain, metalness: 0.66, roughness: 0.24,
       clearcoat: 0.8, clearcoatRoughness: 0.12,
     });
     this.glassMaterial.map = this.cockpitReflection;
@@ -976,7 +1006,277 @@ export class CanyonRenderer {
     if (this.spires.instanceColor) this.spires.instanceColor.needsUpdate = true;
     this.spires.castShadow = true;
     this.spires.receiveShadow = true;
-    this.scene.add(this.spires);
+        this.scene.add(this.spires);
+  }
+
+  // Set-pieces monumentaux du canyon (positions fixes, deterministes).
+  _buildSetPieces() {
+    this._setPieceGroups = [];
+    this._shaftMeshes = [];
+    this._villageLights = [];
+    this._lanternLights = [];
+    this._waterSpray = null;
+    this._buildGiantArches();
+    this._buildSuspendedBridge();
+    this._buildWaterfallCascade();
+    this._buildTroglodyteVillage();
+    this._buildGodRays();
+  }
+
+  _buildGiantArches() {
+    const THREE = globalThis.THREE;
+    for (let i = 0; i < ARCH_Z.length; i++) {
+      const z = ARCH_Z[i];
+      const cx = centerX(z);
+      const cw = channelHalfWidth(z);
+      const span = cw * 2 + 8 + (hash2(i, 9001) - 0.5) * 10;
+      const rise = span * (0.42 + hash2(i, 9003) * 0.06);
+      const ruin = RUIN_ARCH_Z.includes(z);
+      const group = new THREE.Group();
+      group.name = ruin ? 'ruinGiantArch' : 'giantArch';
+      const shape = new THREE.Shape();
+      const half = span / 2;
+      shape.moveTo(-half, 0);
+      for (let s = 1; s <= 28; s++) {
+        const t = s / 28;
+        const th = Math.PI * (1 - t);
+        shape.lineTo(half * Math.cos(th), rise * (1 - Math.cos(th)));
+      }
+      shape.lineTo(half, 0);
+      shape.closePath();
+      const arch = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, { depth: 5.5, bevelEnabled: false }),
+        this.archMaterial,
+      );
+      arch.position.set(cx, floorY(z) + rise / 2 + 4, z - 2.75);
+      arch.castShadow = true;
+      arch.frustumCulled = false;
+      group.add(arch);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(span, 4.4, 6), this.goldMaterial);
+      lintel.position.set(cx, floorY(z) + rise + 2, z);
+      lintel.castShadow = true;
+      group.add(lintel);
+      if (ruin) {
+        const rubble = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), this.rockMaterial, 140);
+        const p = new THREE.Vector3();
+        const m = new THREE.Matrix4();
+        for (let r = 0; r < 140; r++) {
+          const ang = hash2(r, 9101) * TAU;
+          const r2 = 2 + hash2(r, 9103) * span * 0.5;
+          p.set(cx + Math.cos(ang) * r2, floorY(z) + hash2(r, 9105) * 12 + 1, z + (hash2(r, 9107) - 0.5) * span);
+          m.compose(p, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+          rubble.setMatrixAt(r, m);
+          const c = new THREE.Color().setHSL(0.07 + hash2(r, 9109) * 0.03, 0.3 + hash2(r, 9111) * 0.2, 0.2 + hash2(r, 9113) * 0.15);
+          rubble.setColorAt(r, c);
+        }
+        rubble.instanceMatrix.needsUpdate = true;
+        rubble.receiveShadow = true;
+        rubble.name = 'ruinRubble';
+        group.add(rubble);
+      }
+      this.scene.add(group);
+      this._setPieceGroups.push(group);
+    }
+  }
+
+  _buildSuspendedBridge() {
+    const THREE = globalThis.THREE;
+    const z = BRIDGE_Z;
+    const group = new THREE.Group(); group.name = 'suspendedBridge';
+    const zL = canyonLeftEdge(z) + 15;
+    const zR = canyonRightEdge(z) - 15;
+    const deckY = floorY(z) + 44;
+    const pylons = [];
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? zL : zR;
+      const h = 120 + hash2(Math.floor(z / 26) + side * 911, 7201) * 48;
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 8.5, h, 10), this.copperMaterial);
+      pylon.position.set(x, floorY(z) + h / 2, z);
+      pylon.castShadow = true;
+      group.add(pylon); pylons.push(pylon);
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(4.2, 0), this.goldMaterial);
+      cap.position.set(x, floorY(z) + h + 3, z);
+      group.add(cap);
+      const anchor = side < 0
+        ? [canyonLeftEdge(z) - 3, deckY + h + 6, z]
+        : [canyonRightEdge(z) + 3, deckY + h + 6, z];
+      addBeam(group, anchor, [x, deckY + 6, z], 0.05, this.goldMaterial);
+    }
+    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 52);
+    const dummy = new THREE.Object3D();
+    const plankLen = (zR - zL) / 52;
+    for (let i = 0; i < 52; i++) {
+      const x = zL + plankLen * (i + 0.5);
+      dummy.position.set(x, deckY + Math.sin(i * 0.55 + hash2(i, 7301) * 6) * 0.6, z);
+      dummy.scale.set(plankLen, 1, 1);
+      dummy.updateMatrix();
+      deckInst.setMatrixAt(i, dummy.matrix);
+      deckInst.setColorAt(i, new THREE.Color(0xcfa06a));
+    }
+    deckInst.instanceMatrix.needsUpdate = true;
+    if (deckInst.instanceColor) deckInst.instanceColor.needsUpdate = true;
+    group.add(deckInst);
+    for (const side of [-1, 1]) {
+      const railX = side < 0 ? zL - 0.5 : zR + 0.5;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry((zR - zL) * 1.02, 0.9, 0.12), this.copperMaterial);
+      rail.position.set(railX, deckY + 0.5, z);
+      group.add(rail);
+    }
+    // Lanternes dorees le long du pont
+    for (let i = 0; i < 6; i++) {
+      const x = zL + plankLen * (i + 0.5);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 6), this.copperMaterial);
+      post.position.set(x, deckY - 0.55, z);
+      group.add(post);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.engineGlowMaterial);
+      lamp.position.set(x, deckY + 0.35, z);
+      const pl = new THREE.PointLight(0xffc878, 0.9, 22, 2); pl.position.set(x, deckY + 0.35, z);
+      this._lanternLights.push({ light: pl, phase: hash2(i, 7401) * TAU });
+      group.add(pl);
+      group.add(lamp);
+    }
+        this.scene.add(group);
+    this._setPieceGroups.push(group);
+  }
+
+  _buildWaterfallCascade() {
+    const THREE = globalThis.THREE;
+    const z = WATERFALL_Z;
+    const left = canyonLeftEdge(z) + 18;
+    const right = canyonRightEdge(z) - 18;
+    const width = right - left;
+    const dropTopY = floorY(z) + 880;
+    const poolY = floorY(z) + 6;
+    const cascadeH = dropTopY - poolY + 16;
+    const cascade = new THREE.Mesh(new THREE.PlaneGeometry(width, cascadeH), this.waterfallMaterial);
+    cascade.rotation.x = -Math.PI / 2;
+    cascade.position.set((left + right) / 2, (dropTopY + poolY) / 2, z - 20);
+    cascade.renderOrder = 2; cascade.frustumCulled = false;
+    this.waterfallMaterial.uniforms.cascadeH.value = cascadeH;
+    this.scene.add(cascade);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.05, 110), this.poolMaterial);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set((left + right) / 2, poolY, z + 75);
+    pool.frustumCulled = false;
+    this.poolMaterial.uniforms.clockSec.value = 0;
+    this.scene.add(pool);
+    const N = 480;
+    const positions = new Float32Array(N * 3);
+    const speeds = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = left + hash2(i, 7501) * width;
+      const y = dropTopY + 6 + hash2(i, 7503) * 22;
+      const zz = z + (hash2(i, 7505) - 0.5) * 90;
+      positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = zz;
+      speeds[i] = 7 + hash2(i, 7507) * 9;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0xbfe6ff, size: .42, transparent: true, opacity: .5, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    points.frustumCulled = false;
+    this._waterSpray = { positions, speeds, left, right, dropTopY, poolY };
+    this._waterSprayPoints = points;
+    this.scene.add(points);
+  }
+
+  _buildTroglodyteVillage() {
+    const THREE = globalThis.THREE;
+    for (let i = 0; i < VILLAGE_Z.length; i++) {
+      const z = VILLAGE_Z[i];
+      const cw = channelHalfWidth(z);
+      const side = i % 2 ? -1 : 1;
+      const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
+      const baseX = edge + side * (cw * 0.5 - 10);
+      const village = new THREE.Group(); village.name = 'troglodyteVillage';
+      for (let c = 0; c < 6; c++) {
+        const caveW = 7 + hash2(c + i * 31, 8101) * 6;
+        const caveH = 8 + hash2(c + i * 31, 8103) * 6;
+        const cave = new THREE.Mesh(new THREE.BoxGeometry(caveW, caveH, caveH * 0.7), this.caveMaterial);
+        cave.position.set(baseX + (hash2(c, 8105) - 0.5) * 6, floorY(z) + caveH / 2, z + (hash2(c, 8107) - 0.5) * 8);
+        village.add(cave);
+        const pl = new THREE.PointLight(0xffb15c, 1.4, 26, 2); pl.position.copy(cave.position);
+        this._villageLights.push({ light: pl, base: 1.4, phase: hash2(c + i, 8109) * TAU });
+        village.add(pl);
+      }
+      // Troglodyte huts: 3 cabanes sombres avec lucarnes lumineuses
+      for (let h = 0; h < 3; h++) {
+        const hx = baseX + (h - 1) * 16 + (hash2(h, 8111) - 0.5) * 8;
+        const hut = new THREE.Mesh(new THREE.BoxGeometry(9 + hash2(h, 8113), 6 + hash2(h, 8115), 8 + hash2(h, 8117)), this.rockMaterial);
+        hut.position.set(hx, floorY(z) + 3, z + hash2(h, 8119) * 10);
+        hut.castShadow = true;
+        village.add(hut);
+        const windowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), this.caveMaterial);
+        windowMesh.position.set(hx, floorY(z) + 5.2, z + 4.2);
+        village.add(windowMesh);
+      }
+      // Beacon de village: tour d'incandescence tournante
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(2.4, 0), this.goldMaterial);
+      beacon.position.set(baseX, floorY(z) + 60, z);
+      const bLight = new THREE.PointLight(0xffd596, 2.6, 60, 2); bLight.position.copy(beacon.position);
+      this._villageLights.push({ light: bLight, base: 2.6, phase: hash2(i, 8121) * TAU });
+      village.add(beacon); village.add(bLight);
+      this.scene.add(village);
+      this._setPieceGroups.push(village);
+    }
+  }
+
+  _buildGodRays() {
+    const THREE = globalThis.THREE;
+    const sd = new THREE.Vector3(26, 4, -192).normalize();
+    const azimuth = Math.atan2(sd.x, sd.z);
+    for (let i = 0; i < GODRAY_COUNT; i++) {
+      const geo = new THREE.BoxGeometry(240 + hash2(i, 8001) * 140, 34, 0.6);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0xffe6c2, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      mesh.rotation.y = azimuth;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this._shaftMeshes.push({ mesh, phase: hash2(i, 8003) * WORLD_LENGTH });
+    }
+  }
+
+  _updateSetPieces(sortie, dt = 0) {
+    const THREE = globalThis.THREE;
+    const t = this.elapsed;
+    for (const v of this._villageLights) {
+      v.light.intensity = v.base * (0.72 + 0.28 * Math.sin(t * 2.1 + v.phase));
+    }
+    for (const ln of this._lanternLights) {
+      ln.light.intensity = 0.8 + 0.4 * Math.sin(t * 3.0 + ln.phase);
+    }
+    const sd = this.skyUniforms?.sunDirection?.value;
+    if (sd) {
+      for (const sh of this._shaftMeshes) {
+        const zr = ((sh.phase + t * 0.7) % WORLD_LENGTH + WORLD_LENGTH) % WORLD_LENGTH;
+        sh.mesh.position.set(
+          centerX(zr) + (hash2(Math.floor(sh.phase), 8007) - 0.5) * channelHalfWidth(zr) * 0.9,
+          floorY(zr) + 160 + hash2(Math.floor(sh.phase), 8011) * 520,
+          zr,
+        );
+        const hVec = new THREE.Vector3(sd.x, 0, sd.z);
+        if (hVec.lengthSq() > 1e-4) {
+          sh.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), hVec.normalize());
+        }
+        sh.mesh.material.opacity = 0.045 * clamp((sd.y + 0.02) / 0.05, 0, 1.6);
+      }
+    }
+    if (this._waterSpray) {
+      const ws = this._waterSpray;
+      const arr = ws.positions;
+      for (let i = 0; i < ws.speeds.length; i++) {
+        arr[i * 3 + 1] -= ws.speeds[i] * dt;
+        if (arr[i * 3 + 1] < ws.poolY + 1) {
+          arr[i * 3] = ws.left + hash2(i, 7601) * (ws.right - ws.left);
+          arr[i * 3 + 1] = ws.dropTopY + 6 + hash2(i, 7603) * 20;
+          arr[i * 3 + 2] = WATERFALL_Z + (hash2(i, 7605) - 0.5) * 90;
+        }
+      }
+      this._waterSprayPoints.geometry.attributes.position.needsUpdate = true;
+    }
   }
 
   _buildHero() {
@@ -1101,13 +1401,37 @@ export class CanyonRenderer {
     }
 
     const exhaustGeometry = new THREE.CylinderGeometry(.055, .085, .9, 7);
+    this.exhaustFlames = [];
     for (const side of [-1, 1]) {
       const exhaust = new THREE.Mesh(exhaustGeometry, this.darkMaterial);
       exhaust.rotation.x = Math.PI / 2;
       exhaust.rotation.z = side * .08;
       exhaust.position.set(side * .42, -.26, 3.1);
       hero.add(exhaust);
+      // Flamme de foucade additive en bout d'échappement : chaleur visible.
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(.07, .5, 7, 1, true), this.engineGlowMaterial);
+      flame.rotation.x = -Math.PI / 2;
+      flame.position.set(side * .42, -.26, 2.62);
+      hero.add(flame);
+      this.exhaustFlames.push(flame);
     }
+
+    // Rivets brodes sur le fuselage du heros : 96 rivets, une bague a chaque section.
+    const rivetGeometry = new THREE.SphereGeometry(.022, 5, 4);
+    for (const [z, rx, ry] of PLANE_SECTIONS) {
+      for (let v = 0; v < 8; v++) {
+        const a = (v / 8) * TAU;
+        const rivet = new THREE.Mesh(rivetGeometry, this.goldMaterial);
+        rivet.position.set(Math.cos(a) * rx * 1.02, Math.sin(a) * ry * 1.02 + (z > 1 ? .08 : 0), z);
+        hero.add(rivet);
+      }
+    }
+
+    // Mât d'antenne arriere : fil de laiton lu contre le ciel.
+    addBeam(hero, [0, .3, -3.4], [0, 1.5, -4.1], .012, this.goldMaterial, 4);
+    const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), this.engineGlowMaterial);
+    antennaTip.position.set(0, 1.52, -4.12);
+    hero.add(antennaTip);
 
     const prop = new THREE.Group();
     prop.name = 'propeller';
@@ -1117,9 +1441,10 @@ export class CanyonRenderer {
     spinner.rotation.x = Math.PI / 2;
     spinner.position.z = .29;
     prop.add(spinner);
-    for (let i = 0; i < 2; i++) {
+    // Trois pales (contre deux) : hélice héros plus dense, lue en rotation.
+    for (let i = 0; i < 3; i++) {
       const blade = new THREE.Group();
-      blade.rotation.z = i * Math.PI;
+      blade.rotation.z = i * (TAU / 3);
       const paddle = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.9, .22), this.darkMaterial);
       paddle.position.y = .94;
       paddle.rotation.y = .24;
@@ -1379,6 +1704,14 @@ export class CanyonRenderer {
     hero.rotation.z = -a.roll;
     hero.updateMatrixWorld(true);
     if (this.propeller) this.propeller.rotation.z = this.elapsed * (23 + a.throttle * 22) * (sortie.mode === 'paused' ? .05 : 1);
+    if (this.exhaustFlames) {
+      const flick = .8 + .2 * Math.sin(this.elapsed * 38) + .12 * Math.sin(this.elapsed * 61 + 1.3);
+      for (let i = 0; i < this.exhaustFlames.length; i++) {
+        const flame = this.exhaustFlames[i];
+        const s = clamp(a.throttle * .8 + (a.boost || 0) * .8, .25, 1.6) * (0.85 + flick * .3);
+        flame.scale.set(1, s, 1);
+      }
+    }
     if (this.engineLight) this.engineLight.intensity = 1.6 + a.throttle * 2.6 + Math.sin(this.elapsed * 24) * .28;
     if (this.engineLight) this.engineLight.intensity += this._comboPulse * 1.8;
     this.hero.position.y += Math.sin(this.elapsed * 2.3) * .055;
@@ -1629,6 +1962,7 @@ export class CanyonRenderer {
     this._updateDust(sortie);
     this._updateSparks(sortie, clampedDt);
     if (this._alizesFX) this._alizesFX.update(clampedDt);
+    this._updateSetPieces(sortie, clampedDt);
     this.render();
     this.ctx.drawImage(this.glCanvas, 0, 0, this.width, this.height);
     const info = this.renderer.info.render;
