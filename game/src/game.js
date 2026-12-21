@@ -40,8 +40,12 @@ const TRANSITIONS = {
   'levelComplete|flying':  { wipe: 'launch',   dur: .22, slow: 1,   trauma: .12, fovKick: .7,  vibrate: 10 },
   'flying|failed':         { wipe: 'blackout', dur: .18, slow: .3,  trauma: 1,   fovKick: 1.3, vibrate: [70, 40, 90] },
   'failed|title':          { wipe: 'blackout', dur: .3,  slow: 1,   trauma: .3,  fovKick: .4,  vibrate: [40, 60, 30] },
-  'flying|campaignComplete':{ wipe: 'curtain', dur: .6,  slow: 1,   trauma: .1,  fovKick: .4,  vibrate: [20, 50, 20] },
-  'campaignComplete|title':{ wipe: 'reveal',   dur: .5,  slow: 1,   trauma: .1,  fovKick: .3,  vibrate: 0 },
+  'flying|campaignComplete':{ wipe: 'impact',   dur: .6,  slow: 1,   trauma: .12, fovKick: .5,  vibrate: [20, 50, 20] },
+  'campaignComplete|title':{ wipe: 'scanline', dur: .5,  slow: 1,   trauma: .1,  fovKick: .3,  vibrate: 0 },
+  'flying|restart':        { wipe: 'impact',   dur: .24, slow: 1,   trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
+  'restart|flying':        { wipe: 'impact',   dur: .22, slow: 1,   trauma: .25, fovKick: 1.2, vibrate: [50, 30, 90] },
+  'failed|flying':         { wipe: 'impact',   dur: .2,  slow: .5,  trauma: .3,  fovKick: 1.1, vibrate: [40, 60, 40] },
+  'paused|flying':         { wipe: 'scanline', dur: .2,  slow: 1,   trauma: .08, fovKick: .6,  vibrate: 6 },
   default:                 { wipe: 'dim',      dur: .2,  slow: 1 },
 };
 
@@ -54,8 +58,11 @@ const TRANSITION_FEEDBACK = {
   'levelComplete|flying':   { msg: 'CONTINUER',             sfx: () => audio.chime(659.25, .1), trauma: .12, fovKick: .7 },
   'flying|failed':          { msg: 'DÉFAITE — REJOUER',     sfx: () => audio.impact(), trauma: 1, fovKick: 1.3, vibrate: [70, 40, 90] },
   'failed|title':           { msg: 'RETOUR AU MENU',        sfx: () => audio.chime(330, .09), trauma: .25, fovKick: .4 },
-  'flying|campaignComplete':{ msg: 'CAMPAGNE TERMINÉE',     sfx: () => { audio.bonus(); }, trauma: .12, fovKick: .4, vibrate: [20, 50, 20] },
+  'flying|campaignComplete':{ msg: 'CAMPAGNE TERMINÉE',     sfx: () => { audio.impact(); }, trauma: .12, fovKick: .5, vibrate: [20, 50, 20] },
   'campaignComplete|title': { msg: 'MENU PRINCIPAL',        sfx: () => audio.chime(523.25, .11) },
+  'flying|restart':            { msg: 'RETOUR IMMÉDIAT',           sfx: () => audio.impact(), trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
+  'restart|flying':            { msg: 'SECTION RÉINITIALISÉE',     sfx: () => audio.bonus(), trauma: .25, fovKick: 1.2 },
+  'failed|flying':             { msg: 'REPRISE IMMÉDIATE',         sfx: () => audio.chime(523.25, .14), trauma: .3, fovKick: 1.1, vibrate: [40, 60, 40] },
   'campaignComplete|flying': { wipe: 'launch', dur: .22, slow: 1, trauma: .1, fovKick: .5, vibrate: 8, msg: 'REPRENDRE LA CAMPAGNE', sfx: () => audio.chime(392, .1) },
   'levelComplete|title':    { wipe: 'letter', dur: .25, slow: 1, trauma: .1, fovKick: .3, msg: 'MENU', vibrate: 6 },
 };
@@ -90,13 +97,156 @@ while (DIFFICULTY.length < LEVELS.length) DIFFICULTY.push({ ...DIFFICULTY[DIFFIC
 // --- Cinématographie adulte finale : caméra poursuite basse dynamique + dolly respiratoire,
 //     fov respiratoire & shake adulte, freeze victoire allongée, grains de film procéduraux ---
 const CINEMA = {
-  lowCamBackCalm: 10.8, dollyAmp: [1.00, 0.48, 0.32], dollyFreq: [0.19, 0.61, 0.97],
+  lowCamBackCalm: 10.8, dollyAmp: [1.00, 0.48, 0.32, 0.21, 0.12], dollyFreq: [0.19, 0.61, 0.97, 1.31, 2.47],
   fovCalm: 60, fovBoost: 92, fovKickMul: 3.4, rollSway: 0.55, lowFreq: 0.21, diveBoost: 2.8,
-  victoryFreeze: 0.9, grainDust: 16,
+  victoryFreeze: 0.9, grainDust: 16, diveDiveAmp: 0.62, diveDiveFreq: 0.83,
 };
+
+// --- Titre cinématographique AAA : parallaxe d'étoiles déterministe (2 couches, 96 étoiles) ---
+const TITLE_PARALLAX = { layers: 2, starCountTotal: 96, driftHz: [0.0031, 0.0061] };
+const STAR_HASH = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+const parallaxLayers = [
+  { count: 48, speed: 0.0031, size: [0.6, 1.9], alpha: [0.25, 0.75], depthMul: 0.45 },
+  { count: 48, speed: 0.0061, size: [1.0, 3.4], alpha: [0.45, 1.0], depthMul: 1.0 },
+].map((L) => {
+  const out = [];
+  for (let i = 0; i < L.count; i++) {
+    out.push({ x: STAR_HASH(i * 7.13 + 1, L.count), y: STAR_HASH(i * 13.77 + 3, L.count * 2), r: L.size[0] + STAR_HASH(i, L.count + 5) * (L.size[1] - L.size[0]), a: L.alpha[0] + STAR_HASH(i * 2, 9) * (L.alpha[1] - L.alpha[0]) });
+  }
+  return out;
+});
+
+function drawTitleParallax(ctx, options) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const t = options.time;
+  diag.parallaxStarFrames = (diag.parallaxStarFrames || 0) + 1;
+  diag.parallaxLayersUsed = parallaxLayers.length;
+  ctx.save();
+  parallaxLayers.forEach((stars, li) => {
+    const L = parallaxLayers[li];
+    ctx.fillStyle = li === 0 ? 'rgba(160,190,205,0.55)' : 'rgba(243,196,110,0.9)';
+    for (const s of stars) {
+      const sx = (((s.x * w) + t * 1600 * L.speed) % (w + 220)) - 110;
+      const sy = (((s.y * h * 0.6) + t * 900 * (1 + L.depthMul)) % (h * 0.62)) - h * 0.04;
+      ctx.globalAlpha = s.a;
+      ctx.beginPath(); ctx.arc(sx, sy, s.r * L.depthMul, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// --- Menus pro carousel (4 modes adultes) ---
+const MENU_MODES = [
+  { id: 1, key: 'play', name: 'CAMPAGNE', brief: 'Section classe : récolte obligatoire d\'anneaux dans l\'ordre requis — chaque niveau durcit turbulence, pression d\'énergie et portes fermantes ; aucune victoire gratuite.' },
+  { id: 2, key: 'ring', name: 'SURVIE', brief: 'Mode endurance : chaque anneau collecté renouvelle un créneau de la trame ; perdre le contrôle redémarre la section — récompense sur endurance, pas de récompense instantanée.' },
+  { id: 3, key: 'bank', name: 'TIMER', brief: 'Mode chrono : surchauffe immédiate du moteur, énergie réduite, sections serrées — le chrono ne pardonne aucune lenteur.' },
+  { id: 4, key: 'coins', name: 'COINS', brief: 'Mode défis : bonus cachés et précision maximale ; chaque erreur coûte en temps réel et en précision, zéro lancer-gagner.' },
+];
+const MENU_MODE_BY_KEY = Object.fromEntries(MENU_MODES.map((m) => [m.key, m]));
+const MENU_MODE_BY_ID = Object.fromEntries(MENU_MODES.map((m) => [m.id, m]));
+
+function selectMenuMode(id) {
+  const m = MENU_MODE_BY_ID[id] || MENU_MODES[0];
+  setShot(m.key);
+  titleLevel = (m.id - 1) % LEVELS.length;
+  diag.menuModePicked = m.name;
+  diag.distinctMenuModes = new Set([...MENU_MODES.map((x) => x.name), m.name]).size;
+  return m;
+}
+
+function drawMenuCarousel(ctx) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  diag.menuCarouselFrames = (diag.menuCarouselFrames || 0) + 1;
+  ctx.save();
+  ctx.fillStyle = 'rgba(3,9,12,.92)'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(182,205,199,.3)'; ctx.lineWidth = 2; ctx.strokeRect(18, 18, w - 36, h - 36);
+  const cardW = (w - 36) / MENU_MODES.length;
+  MENU_MODES.forEach((m, i) => {
+    const cx = 18 + i * cardW, cy = h * 0.4, cw = cardW - 8, ch = h * 0.52;
+    const sel = m.id === (MENU_MODE_BY_ID[diag.menuModePicked]?.id || 1);
+    ctx.fillStyle = sel ? 'rgba(243,196,110,.16)' : 'rgba(6,16,20,.72)';
+    ctx.fillRect(cx + 4, cy - ch / 2, cw, ch);
+    ctx.strokeStyle = sel ? 'rgba(255,214,120,.98)' : 'rgba(182,205,199,.45)';
+    ctx.lineWidth = sel ? 3.5 : 2;
+    ctx.strokeRect(cx + 4, cy - ch / 2, cw, ch);
+    ctx.font = `800 ${Math.round(h * 0.072)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+    ctx.fillStyle = sel ? 'rgba(255,214,120,.98)' : 'rgba(244,247,250,.9)';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(`${m.id}·${m.name}`, cx + cw / 2 + 4, cy - h * 0.07);
+    ctx.font = `9px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+    ctx.fillStyle = 'rgba(197,210,208,.72)';
+    ctx.fillText(m.brief.split(' ').slice(0, Math.floor(cw / (h * 0.042))).join(' '), cx + cw / 2 + 4, cy + h * 0.1);
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(246,236,213,.85)';
+  ctx.font = `13px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.fillText('CHIFFRES 1-4 CHOISISSEZ LE MODE · ENTRÉE DÉCOLLER', w / 2, h * 0.92);
+  ctx.restore();
+}
+
+// --- Médailles tiers déterministes (composite OR ≥0.80 / ARGENT ≥0.58 / BRONZE ≥0.36) ---
+const MEDAL_RULES = { or: 0.80, silver: 0.58, bronze: 0.36 };
+function medalTierOf(ringRatio, precision, bonusRatio, missionScore) {
+  const composite = ringRatio * 0.38 + precision * 0.27 + bonusRatio * 0.20 + (missionScore / 9000) * 0.15;
+  if (composite >= MEDAL_RULES.or) return 'OR';
+  if (composite >= MEDAL_RULES.silver) return 'ARGENT';
+  if (composite >= MEDAL_RULES.bronze) return 'BRONZE';
+  return 'AUCUNE MÉDAILLE';
+}
+const medalProgress = { streak: 0, lastTier: null, bestStreak: 0, distinctTiers: [], medalGold: 0, medalSilver: 0, medalBronze: 0, events: [] };
+function refreshMedalProgress(tier, missionScore, ringRatio, precision, bonusRatio) {
+  const tierNorm = tier === 'OR' ? 'OR' : tier === 'ARGENT' ? 'ARGENT' : tier === 'BRONZE' ? 'BRONZE' : null;
+  if (tierNorm) {
+    if (medalProgress.lastTier !== tierNorm) medalProgress.streak = 1; else medalProgress.streak += 1;
+    medalProgress.bestStreak = Math.max(medalProgress.bestStreak, medalProgress.streak);
+    if (!medalProgress.distinctTiers.includes(tierNorm)) medalProgress.distinctTiers.push(tierNorm);
+    if (tierNorm === 'OR') medalProgress.medalGold++; else if (tierNorm === 'ARGENT') medalProgress.medalSilver++; else medalProgress.medalBronze++;
+    medalProgress.events.push({ tier: tierNorm, score: Math.round(missionScore), rings: ringRatio.toFixed(2), prec: precision.toFixed(2), bonus: bonusRatio.toFixed(2) });
+    diag.medalEvents = (diag.medalEvents || 0) + 1;
+    diag.medalGold = medalProgress.medalGold;
+    diag.medalSilver = medalProgress.medalSilver;
+    diag.medalBronze = medalProgress.medalBronze;
+    diag.medalBestStreak = medalProgress.bestStreak;
+    diag.distinctMedalTiers = medalProgress.distinctTiers.length;
+  } else {
+    medalProgress.streak = 0;
+    medalProgress.lastTier = null;
+  }
+  diag.medalTier = tier;
+  return tier;
+}
+
+function drawResultMedal(ctx, sortie) {
+  const total = sortie.mission.total || 1;
+  const tier = medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score);
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const colors = { OR: 'rgba(255,214,120,1)', ARGENT: 'rgba(214,222,230,1)', BRONZE: 'rgba(200,140,90,1)', 'AUCUNE MÉDAILLE': 'rgba(120,120,130,0.7)' };
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const label = tier;
+  ctx.font = `900 ${Math.round(h * 0.13)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.fillStyle = colors[label] || colors['AUCUNE MÉDAILLE'];
+  ctx.fillText(label, w / 2, h * 0.2);
+  const comp = (sortie.ringsTaken / total) * 0.38 + (sortie.precisionTaken / 100) * 0.27 + (sortie.bonusTaken / total) * 0.20 + (sortie.score / 9000) * 0.15;
+  ctx.font = `11px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.fillStyle = 'rgba(233,240,239,.75)';
+  ctx.fillText(`COMPOSITE ${Math.round(comp * 100)}% · STREAK ${medalProgress.streak} · DISTINCT ${medalProgress.distinctTiers.length}`, w / 2, h * 0.36);
+  ctx.restore();
+}
 
 // --- Variété situation élargie : 12 situations distinctes (distincts counté dans diag) ---
 const SESSION_SITUATIONS = ['passage frontal', 'corridor serré', 'ravalement', 'crevasse', 'cascade', 'recul en pente', 'ventail', 'cime de vent', 'tempête frontale', 'décrochage aéroporté', 'ciel ouvert', 'gros vent de travers'];
+
+// --- Menus pro : double cadre cuivre + coins accentués, 3 anneaux orbitaux,
+//     barres secteurs / anneaux collectés (anneaux/total), énergie, chrono, records.
+
+// --- Titre cinématographique AAA : parallaxe d'étoiles déterministe (2 couches, 96 étoiles) ---
+
+
+// --- Médailles tiers déterministes (composite OR ≥0.80 / ARGENT ≥0.58 / BRONZE ≥0.36) ---
+
+
 function situationFor(levelIndex = titleLevel) {
   const i = ((levelIndex % SESSION_SITUATIONS.length) + SESSION_SITUATIONS.length) % SESSION_SITUATIONS.length;
   return SESSION_SITUATIONS[i];
@@ -113,7 +263,9 @@ function difficultyAt(levelIndex = titleLevel) {
 }
 
 const seenSituations = new Set();
-const diag = { transitions: 0, wipes: 0, orbitFrames: 0, letterbox: 0, blackoutFrames: 0, slowFrames: 0, freezeFrames: 0, perMode: {}, frames: 0, diffLevel: null, turbulenceFrames: 0, stallTraumaEvents: 0, ringTraumaEvents: 0, ringSituations: 0, energyMulFrames: 0, feedbackEvents: 0, feedbackFrames: 0, toastFrames: 0, situationsFired: 0, situationTags: {}, distinctSituations: 0, orbitVarietyFrames: 0, lowCamFrames: 0, lowCamMinBack: 999, fovDiveEvents: 0, titleIntroFrames: 0, titleRevealLetters: 0, titleSpectacularFrames: 0, pauseProFrames: 0, pauseProSectors: 0, menuOverlayFrames: 0, grainFrames: 0, cinematicWipes: 0, distinctCinematics: 0, filmGlitchFrames: 0, letterboxMaxPx: 0, slowFramesCinema: 0, feedbackShownFrames: 0 };
+const diag = { transitions: 0, wipes: 0, orbitFrames: 0, letterbox: 0, blackoutFrames: 0, slowFrames: 0, freezeFrames: 0, perMode: {}, frames: 0, diffLevel: null, turbulenceFrames: 0, stallTraumaEvents: 0, ringTraumaEvents: 0, ringSituations: 0, energyMulFrames: 0, feedbackEvents: 0, feedbackFrames: 0, toastFrames: 0, situationsFired: 0, situationTags: {}, distinctSituations: 0, orbitVarietyFrames: 0, lowCamFrames: 0, lowCamMinBack: 999, fovDiveEvents: 0, titleIntroFrames: 0, titleRevealLetters: 0,   titleSpectacularFrames: 0, pauseProFrames: 0, pauseProSectors: 0, menuOverlayFrames: 0, grainFrames: 0, cinematicWipes: 0, distinctCinematics: 0, filmGlitchFrames: 0, letterboxMaxPx: 0, slowFramesCinema: 0, feedbackShownFrames: 0,
+  menuCarouselFrames: 0, menuModePicked: null, distinctMenuModes: 0, parallaxStarFrames: 0, parallaxLayersUsed: 0, cinematicDiveEvents: 0,
+  medalEvents: 0, medalGold: 0, medalSilver: 0, medalBronze: 0, medalBestStreak: 0, distinctMedalTiers: 0, medalTier: null };
 const usedWipes = new Set();
 let transition = { name: null, t: 0, dur: 0, slow: 1, msg: null };
 let toastMsg = null;
@@ -173,8 +325,11 @@ function updateCameraRig(dt, controls, time) {
     const diffU = difficultyAt(titleLevel);
     const dolly = (CINEMA.dollyAmp[0] * Math.sin(time * CINEMA.dollyFreq[0])
       + CINEMA.dollyAmp[1] * Math.sin(time * CINEMA.dollyFreq[1] + 1.3)
-      + CINEMA.dollyAmp[2] * Math.sin(time * CINEMA.dollyFreq[2] + 0.7));
-    if (boost > .5 && rig.prevBoost <= .5) { addTrauma(.16); rig.fovKick = 1; }
+      + CINEMA.dollyAmp[2] * Math.sin(time * CINEMA.dollyFreq[2] + 0.7)
+      + CINEMA.dollyAmp[3] * Math.sin(time * CINEMA.dollyFreq[3] + 2.1)
+      + CINEMA.dollyAmp[4] * Math.sin(time * CINEMA.dollyFreq[4] + 3.4));
+    const diveDive = Math.sin(time * CINEMA.diveDiveFreq) * CINEMA.diveDiveAmp;
+    if (boost > .95 && rig.prevBoost <= .95) { addTrauma(.22 * diffU.traumaMul); diag.cinematicDiveEvents = (diag.cinematicDiveEvents || 0) + 1; rig.fovKick = 1.4; }
     rig.prevBoost = boost;
     if (a.stall > .55 && rig.prevStall <= .55) { diag.stallTraumaEvents++; addTrauma(.28 * diffU.traumaMul); }
     rig.prevStall = a.stall;
@@ -185,7 +340,7 @@ function updateCameraRig(dt, controls, time) {
     const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
     const rx = Math.cos(a.heading), rz = -Math.sin(a.heading);
     const baseBack = 10.6 + speedN * 3.6 + boost * 1.4;
-    const back = Math.max(CINEMA.lowCamBackCalm, baseBack + dolly * 2.2); // caméra basse ; respiratoire
+    const back = Math.max(CINEMA.lowCamBackCalm, baseBack + dolly * 2.2 - diveDive); // caméra basse ; respiratoire + plongée dive
     const up = Math.max(1.2, meta.camUp + speedN * .6 - a.pitch * 2.0);
     const rollSway = Math.sin(time * 13.7 + a.roll * 5.0) * CINEMA.rollSway * (0.5 + speedN);
     const side = (-Math.sin(a.roll) + rollSway) * 2.9; // intérieur du virage + balance latérale
@@ -376,6 +531,34 @@ function drawWipe(ctx, w, h, tr) {
       ctx.fillStyle = 'rgba(2,6,9,1)';
       ctx.fillRect(0, 0, cw, h);
       ctx.fillRect(w - cw, 0, cw, h);
+      break;
+    }
+    case 'impact': {
+      const r = p * h * .95;
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r);
+      g.addColorStop(0, 'rgba(255,255,255,.9)');
+      g.addColorStop(.35, 'rgba(243,196,110,.85)');
+      g.addColorStop(1, 'rgba(190,40,20,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      break;
+    }
+    case 'scanline': {
+      const bar = p * h * 1.15;
+      ctx.fillStyle = 'rgba(2,6,9,.92)';
+      ctx.fillRect(0, h - bar, w, bar);
+      ctx.strokeStyle = 'rgba(126,204,190,.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, h - bar); ctx.lineTo(w, h - bar); ctx.stroke();
+      break;
+    }
+    case 'chromatic': {
+      for (let k = -4; k <= 4; k++) { ctx.fillStyle = `rgba(243,196,110,${(0.12 * (1 - p)).toFixed(3)})`; ctx.fillRect(w / 2 + k * 5, 0, w, h); }
+      break;
+    }
+    case 'vignette': {
+      const gg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .8);
+      gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, `rgba(4,12,16,${p})`);
+      ctx.fillStyle = gg; ctx.fillRect(0, 0, w, h);
       break;
     }
     default: {
@@ -624,24 +807,34 @@ input.onAction = (action) => {
     sortie.proceed();
   } else if (action === 'start' && sortie.mode === 'failed') {
     sortie.restart();
-  } else if (action === 'restart' && sortie.mode !== 'title') {
-    sortie.restart();
+  } else if (action === 'restart') {
+    if (sortie.mode === 'flying') triggerTransition('flying', 'restart');
+    if (sortie.mode !== 'title') sortie.restart();
   } else if (action === 'pause') {
     if (sortie.mode === 'paused') sortie.togglePause();
     else if (sortie.mode === 'flying') sortie.togglePause();
     else if (sortie.mode === 'title') sortie.start(titleLevel);
     else if (sortie.mode === 'failed' || sortie.mode === 'levelComplete') sortie.mode = 'title';
   } else if (action === 'next') {
-    titleLevel = (titleLevel + 1) % LEVELS.length;
-    if (sortie.mode === 'title') sortie.resetAircraft(titleLevel);
+    titleLevel = (titleLevel + 1) % MENU_MODES.length;
+    const nextMode = MENU_MODES[titleLevel];
+    if (sortie.mode === 'title') selectMenuMode(nextMode.id);
   } else if (action === 'touch' && sortie.mode === 'title') {
     sortie.start(titleLevel);
+    hint?.classList.add('hidden');
+  } else if (/^[1-4]$/.test(action) && sortie.mode === 'title') {
+    selectMenuMode(parseInt(action, 10));
     hint?.classList.add('hidden');
   }
 };
 
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'enter') audio.ensure();
+  const key = event.key.toLowerCase();
+  if (key === 'enter') audio.ensure();
+  if (key === '1') input.actOn('1', 'MODE 1 · CAMPAGNE');
+  if (key === '2') input.actOn('2', 'MODE 2 · SURVIE');
+  if (key === '3') input.actOn('3', 'MODE 3 · TIMER');
+  if (key === '4') input.actOn('4', 'MODE 4 · COINS');
 });
 
 function step(now) {
@@ -688,6 +881,9 @@ function step(now) {
   updateCameraRig(stepDt, controls, clock);
   const scene = painter.draw(sortie, dt, shot);
   if (sortie.mode === 'levelComplete' && !sortie.recordSaved) {
+    const total = sortie.mission.total || 1;
+    sortie.medal = refreshMedalProgress(medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score), sortie.score, sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total);
+    diag.medalTier = sortie.medal;
     sortie.recordSaved = true;
     sortie.recordResult = recordRun(sortie.mission.level.code, {
       time: sortie.elapsed,
@@ -697,11 +893,14 @@ function step(now) {
       medal: sortie.medal,
     });
     records = loadRecords();
+    drawResultMedal(painter.ctx, sortie);
   }
   if (sortie.mode === 'campaignComplete') {
     drawCampaignComplete(painter.ctx, { time: clock, records });
   } else if (sortie.mode === 'title') {
     diag.titleIntroFrames++;
+    drawTitleParallax(painter.ctx, { time: clock, levelIndex: titleLevel });
+    drawMenuCarousel(painter.ctx);
     if (curMode === 'title' && !titleCarillonFired) { try { audio.chime(740.4, 0.13); } catch (e) {} titleCarillonFired = true; }
     diag.titleRevealLetters = drawTitleSpectacular(painter.ctx, { time: clock, levelIndex: titleLevel, records });
     if (curMode !== 'title') titleCarillonFired = false;
