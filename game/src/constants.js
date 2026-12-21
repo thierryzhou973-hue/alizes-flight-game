@@ -53,10 +53,25 @@ export const Constants = Object.freeze({
     far: 860,
     chaseDistance: 21,
     lookAhead: 55,
+    // Far frustum cap du cap CAMERA (-23.3% fragments sol/ciel lointain) ;
+    // source unique d'ajustement de la plage lointaine.
+    cameraFarCap: 660,
     lowCamBack: 10.8,
     dollyFreq: [0.19, 0.61, 0.97, 1.31],
     cinematicHeight: 3.4,
     orbitLeadMul: 1.6,
+    // Plongée/orbit cinématographique adulte (vague 40/100, finition pro).
+    CINEMA: Object.freeze({
+      orbitLeadMulCinematic: 2.1,
+      camBackMax: 11.4,
+      camUpMax: 1.7,
+      fovCalm: 60,
+      fovBoost: 92,
+      fovDive: 94,
+      trailFade: 0.06,
+      bloomBase: 0.28,
+      bloomCinematic: 0.55,
+    }),
   },
 
   COLORS: Object.freeze({
@@ -119,7 +134,7 @@ export const Constants = Object.freeze({
     mobileHpCapLevel: 5,
     boostDiveThreshold: 0.85,
     traumaBase: 0.38,
-    traumaMulMax: 2.65,
+    traumaMulMax: 3.10,
   }),
 
   BALANCE: Object.freeze({
