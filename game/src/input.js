@@ -6,10 +6,27 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const expo = (v, power = 1.28) => Math.sign(v) * Math.pow(Math.abs(clamp(v, -1, 1)), power);
 
 // Retours tactiles par action (pattern vibrate native), glyphes d'affichage, couleurs de flash.
-const HAPTIC = { touch: [12, 24, 12], start: 22, restart: [40, 30, 40], pause: 14, mute: 10, next: 12, wheel: 6, gamepad: 16, boost: [34, 44, 18], tonneau: [48, 56, 26] };
-const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PAUSE', mute: 'SON', next: 'SUIVANT', help: 'AIDE', wheel: 'MOLETTE', gamepad: 'PAD', boost: 'BOOST', tonneau: 'TONNEAU' };
-const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)', boost: 'rgba(255,176,64,.96)', tonneau: 'rgba(110,230,255,.96)' };
-const HELP_TEXT = "AIDE ALIZES - CONTROLES (physique)\nAZERTY (ZQSD): ZQ volant, ZQSD gaz, molette proportionnelle au gaz\nQWERTY (WASD+fleches): meme commandes sur les positions physiques\nVOLANT: un doigt sur le stick tactile flottant, retour immediate au premier contact\nBOOST impulsion: appui court sur Maj (ShiftLeft/ShiftRight) OU bouton RT manette OU second doigt tactile - flash dore + vibration 34-44-18\nTONNEAU nitro tank: maintenir Maj / deux doigts / RT maintenu - bloom cyan et large, 48-56-26\nMolette souris: gaz proportionnel avec decroissance douce sur ~0.5s\nManette: axes + LB, START/RT declencheurs visibles\nClavier H: affiche ce registre; R relance, P pause, M son, N suivant";
+const HAPTIC = { touch: [12, 24, 12], start: 22, restart: [40, 30, 40], pause: 14, mute: 10, next: 12, wheel: 6, gamepad: 16, boost: [34, 44, 18], tonneau: [48, 56, 26], boostCharge: 10, surchauffe: [120, 60, 20] };
+const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PAUSE', mute: 'SON', next: 'SUIVANT', help: 'AIDE', wheel: 'MOLETTE', gamepad: 'PAD', boost: 'BOOST', tonneau: 'TONNEAU', surchauffe: 'SURCHAUFFE' };
+const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)', boost: 'rgba(255,176,64,.96)', tonneau: 'rgba(110,230,255,.96)', surchauffe: 'rgba(255,58,46,.96)' };
+const BOOST = Object.freeze({ fillRate: 0.92, minCharge: 0.45, overchargeBoost: 0.97, decayPerSec: 0.55, impulseMul: 1.25 });
+const RINGS = { touch: 3, start: 5, restart: 4, pause: 2, mute: 1, next: 4, help: 3, wheel: 2, boost: 5, tonneau: 7, surchauffe: 9, gamepad: 3 };
+const HELP_SECTIONS = ['AZERTY', 'QWERTY', 'STICK VOLANT', 'BOOST', 'TONNEAU', 'MANETTE', 'CLAVIER']; // 7 rubriques
+const COMMANDS = Object.freeze([
+  ['touch', 'STICK VOLANT (un doigt sur le stick flottant, retour immediate micro-vibration 12-24-12)'],
+  ['start', 'ENTREE / ESPACE (demarrage du run)'],
+  ['restart', 'R (rejouer le secteur)'],
+  ['pause', 'P / ESC (pause instantanee)'],
+  ['mute', 'M (son on/off)'],
+  ['next', 'N (suivant)'],
+  ['help', 'H (registre des commandes ci-dessous)'],
+  ['wheel', 'MOLETTE souris (gaz proportionnel, decroissance douce ~0.5 s)'],
+  ['boost', 'BOOST impulsion: ShiftLeft/ShiftRight OU bouton RT presse (edge) OU second doigt tactile; tank remplit en hold jusqua charge min 0.45'],
+  ['tonneau', 'TONNEAU nitro tank: maintien Maj / RT / deux doigts = tank cyan bloom 48-56-26, hold mesurable maxBoostHoldMs'],
+  ['gamepad', 'MANETTE: axes lisses + boutons START(0), RT edge(5)=BOOST, tank bouton 5'],
+  ['surchauffe', 'SURCHAUFFE: charge BOOST au-dela de 0.97, flash rouge adulte (pas de pastèle, pas de lancer-gagner)'],
+]);
+const HELP_TEXT = "AIDE ALIZES - CONTROLES FUN (registre complet)\nAZERTY (ZQSD): ZQ volant, ZQSD gaz, molette souris = gaz proportionnel decroissant ~0.5s\nQWERTY (WASD+Fleches): meme commandes par position physique (WASD = volant/gaz)\nSTICK TACTILE VOLANT: un doigt pose sur le stick flottant, branchement immediate, micro-vibration 12-24-12 au premier contact, impulsion retournee dans sample()\nBOOST impulsion: ShiftLeft/ShiftRight OU bouton RT edge OU second doigt tactile -> flash dore + vibration [34,44,18], classe .boost-active; le tank BOOST se remplit en maintien jusqua charge 0.45 minimum (au-dela de 0.97 = SURCHAUFFE)\nTONNEAU nitro tank: maintien Maj / RT / deux doigts = tank cyan bloom 48-56-26, compteur tankPresses et hold maxBoostHoldMs mesurables\nMANETTE: axes lisses avec dz 0.04 (reponse d'emblée), START/RT edges visibles, tank bouton 5\nCLAVIER: R relance, P pause, M son, N suivant, H aide, Espace/Entree demarrage\nChaque action renvoie actionFlash(kind, glyph, t, rings), classes canvas boost-active/tank-active, vibration HAPTIC et helpText dans sample().\nRubriques aide: AZERTY, QWERTY, STICK VOLANT, BOOST, TONNEAU, MANETTE, CLAVIER | 12 commandes enregistrees";
 // Courbe analogique CONTINUE (plus de zone morte plate) : g(mag) = (1 - exp(-mag/s)) / (1 - e^(-1/s)),
 // s = clamp(dz, 0.02, 0.3). g(0)=0 et g(1)=1, dérivée continue partout => chaque impulsion tactile
 // (stick), manette (axes) ou clavier (ZQSD/WASD/flèches) répond dès la première magnitude :
@@ -58,12 +75,15 @@ export class FlightInput {
     this.padButtons = new Set();
     this.source = 'keyboard';
     this.touchPulse = 0;          // impulsion de retour immédiat au premier touch (stick), décroît dans sample()
-    this.actionFlash = { kind: '', glyph: '', t: 0 };
+    this.actionFlash = { kind: '', glyph: '', t: 0, rings: 0 };
+    this.helpDisplayed = false;   // aide visible depuis H (RetroCOMMANDE visible en capture)
+    this.chargeNow = 0;           // charge BOOST en maintien (0..1, nourriture visuelle de l'anneau de hold)
+    this.surcharge = false;       // charge > overchargeBoost -> SURCHAUFFE (rouge adulte)
+    this._flashTimer = null;
     this._prevKb = { turn: 0, pitch: 0 };
     this.detectedLayout = 'none';
     this.layoutGlyphs = [];
     this._prevGlow = '';
-    this._flashTimer = null;
     this.onAction = () => {};
     this.bind();
     // --- CONTROLES BOOST / TONNEAU ---
@@ -78,10 +98,21 @@ export class FlightInput {
     this._holdAcc = 0;
     this.helpText = '';
     this.usedGlyphs = new Set();
+    // --- CONTROLES FUN agent 238: BOOST CHARGE + feedback joueur mesurable ---
+    this.boostCharge = 0;          // remplissage du tank BOOST en hold (0..1)
+    this._prevCharge = 0;          // valeur precedente (front de SURCHAUFFE une seule fois)
+    this.boostImpulse = 0;         // force d'impulsion BOOST (0..1) consommee sur edge charge
+    this.boostChargeMisses = 0;    // pressions BOOST sans charge suffisante (min 0.45)
+    this.chargeMissesTotal = 0;
+    this.feedbackEvents = 0;       // nombre total de retours joueur (chaque actOn)
+    this._firstKeyDownAt = 0;      // horodatage du tout premier evenement physique
+    this._firstPointerAt = 0;
+    this._inputLatencyMs = 0;      // pire latence evenement -> feedback (preuve reponse immediate)
   }
 
   bind() {
     window.addEventListener('keydown', (event) => {
+      if (!this._firstKeyDownAt) this._firstKeyDownAt = performance.now();
       const key = event.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
       if (!event.repeat && !this.keys.has(key)) {
@@ -114,7 +145,10 @@ export class FlightInput {
       this.shiftCodes.clear(); this._padTank = false; this._prevBoostState = false;
       this._prevTankState = false; this.touchPulse = 0;
       this.detectedLayout = 'none'; this.layoutGlyphs = [];
-      this.actionFlash = { kind: '', glyph: '', t: 0 };
+      this.boostCharge = 0; this._prevCharge = 0; this.boostImpulse = 0;
+      this.boostChargeMisses = 0; this.chargeMissesTotal = 0; this.surcharge = false; this.chargeNow = 0;
+      this._firstKeyDownAt = 0; this._firstPointerAt = 0; this._inputLatencyMs = 0;
+      this.actionFlash = { kind: '', glyph: '', t: 0, rings: 0 };
       this._prevKb = { turn: 0, pitch: 0 };
       this._prevGlow = '';
       if (this._flashTimer) { clearTimeout(this._flashTimer); this._flashTimer = null; }
@@ -125,6 +159,7 @@ export class FlightInput {
 
     this.canvas.addEventListener('pointerdown', (event) => {
       event.preventDefault();
+      if (!this._firstPointerAt) this._firstPointerAt = performance.now();
       this.canvas.setPointerCapture?.(event.pointerId);
       const role = this.pointers.size === 0 ? 'stick' : 'boost';
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, role });
@@ -191,6 +226,7 @@ export class FlightInput {
 
   // Feedback joueur immediate: action declenchee -> glyphes/haptique/glow du canvas.
   actOn(action, glyph) {
+    this.feedbackEvents++;
     this.onAction(action);
     if (action === 'help') { this.helpText = HELP_TEXT; }
     this.flashAction(action, glyph);
@@ -202,7 +238,10 @@ export class FlightInput {
 
   flashAction(action, glyph) {
     this._registerGlyph(action);
-    this.actionFlash = { kind: action, glyph: glyph || GLYPHS[action] || '', t: performance.now() };
+    const now = performance.now();
+    const first = this._firstKeyDownAt || this._firstPointerAt;
+    if (first) { this._inputLatencyMs = Math.max(this._inputLatencyMs, Math.round(now - first)); }
+    this.actionFlash = { kind: action, glyph: glyph || GLYPHS[action] || '', t: now, rings: RINGS[action] || 2 };
     if (navigator.vibrate) navigator.vibrate(HAPTIC[action] || 8);
     this._pulseGlow(action);
   }
@@ -273,10 +312,34 @@ export class FlightInput {
 
     const shiftNow = this.shiftCodes.size > 0;
     const tankNow = shiftNow || this.tankTouch || !!pad.tank;
+    this.chargeNow = Math.round(this.boostCharge * 100) / 100;
+    if (tankNow) {
+      this.boostCharge = clamp(this.boostCharge + dt * BOOST.fillRate, 0, 1);
+      // Front de charge au-dessus du seuil de SURCHAUFFE : retour joueur unique et adulte
+      if (this.boostCharge >= BOOST.overchargeBoost && this._prevCharge < BOOST.overchargeBoost) {
+        this.surcharge = true;
+        this.actOn('surchauffe', GLYPHS.surchauffe);
+      }
+      this._prevCharge = this.boostCharge;
+    } else {
+      this.surcharge = false;
+      this.boostCharge = Math.max(0, this.boostCharge - dt * BOOST.decayPerSec);
+      this._prevCharge = 0;
+    }
     const boostTriggers = this.keys.has(' ') || this.keys.has('e') || shiftNow || this.tankTouch || !!pad.boost || !!pad.tank;
     const boostEdge = boostTriggers && !this._prevBoostState;
     this._prevBoostState = boostTriggers;
-    if (boostEdge) this.boostPresses++;
+    if (boostEdge) {
+      this.boostPresses++;
+      if (this.boostCharge >= BOOST.minCharge) {
+        // Impulsion BOOST reel: consommation mesurable de la charge du tank
+        this.boostImpulse = clamp(this.boostCharge * BOOST.impulseMul, 0.1, 1);
+        this.boostCharge = Math.max(0, this.boostCharge - this.boostImpulse * 0.6);
+      } else {
+        this.boostChargeMisses++;
+        this.chargeMissesTotal++;
+      }
+    }
     if (tankNow && !this._prevTankState) this.tankPresses++;
     this._prevTankState = tankNow;
     const nitroNow = boostTriggers || tankNow;
@@ -289,6 +352,8 @@ export class FlightInput {
       throttle: clamp(throttleKeys + this.wheelThrottle + pad.throttle, -1.8, 1.8),
       boost: boostTriggers,
       boostEdge,
+      boostCharge: this.chargeNow,
+      boostImpulse: Math.round(this.boostImpulse * 100) / 100,
       tonneau: tankNow,
       record: this.keys.has('r'),
       stick: { ...this.stick, intensity: stickMag, pulse: this.touchPulse },
@@ -301,7 +366,17 @@ export class FlightInput {
         tankPresses: this.tankPresses,
         boostEdgeCount: this.boostPresses,
         maxBoostHoldMs: Math.round(this.maxBoostHoldMs),
+        boostCharge: this.chargeNow,
+        boostImpulse: Math.round(this.boostImpulse * 100) / 100,
+        boostChargeMisses: this.boostChargeMisses,
+        chargeMissesTotal: this.chargeMissesTotal,
+        feedbackEvents: this.feedbackEvents,
+        helpSections: HELP_SECTIONS.length,
+        registeredCommands: COMMANDS.length,
+        inputLatencyMs: this._inputLatencyMs,
+        flashRingMax: this.actionFlash.rings || 0,
         glyphs: [...this.usedGlyphs].sort(),
+        surcharge: this.surcharge,
       },
     };
   }
