@@ -11,7 +11,7 @@ const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PA
 const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)', boost: 'rgba(255,176,64,.96)', tonneau: 'rgba(110,230,255,.96)', surchauffe: 'rgba(255,58,46,.96)', brake: 'rgba(255,74,74,.94)', nitroFill: 'rgba(110,230,255,.9)', charge: 'rgba(110,230,255,.9)', boostHold: 'rgba(255,176,64,.8)' };
 const BOOST = Object.freeze({ fillRate: 0.92, minCharge: 0.45, overchargeBoost: 0.97, decayPerSec: 0.55, impulseMul: 1.25 });
 const RINGS = { touch: 3, start: 5, restart: 4, pause: 2, mute: 1, next: 4, help: 3, wheel: 2, boost: 5, tonneau: 7, surchauffe: 9, gamepad: 3, brake: 3, charge: 5, nitroFill: 2, boostHold: 4 };
-const HELP_SECTIONS = ['AZERTY', 'QWERTY', 'STICK VOLANT', 'BOOST', 'TONNEAU', 'MANETTE', 'CLAVIER', 'FREIN', 'TONNEAU CLAVIER']; // 9 rubriques
+const HELP_SECTIONS = ['AZERTY', 'QWERTY', 'STICK VOLANT', 'BOOST', 'BOOST CHARGE', 'TONNEAU', 'HOLD BOOST', 'REMPLISSAGE NITRO', 'MANETTE', 'CLAVIER', 'FREIN', 'TONNEAU CLAVIER']; // 12 rubriques
 const COMMANDS = Object.freeze([
   ['touch', 'STICK VOLANT (un doigt sur le stick flottant, retour immediate micro-vibration 12-24-12)'],
   ['start', 'ENTREE / ESPACE (demarrage du run)'],
@@ -21,13 +21,64 @@ const COMMANDS = Object.freeze([
   ['next', 'N (suivant)'],
   ['help', 'H (registre des commandes ci-dessous)'],
   ['wheel', 'MOLETTE souris (gaz proportionnel, decroissance douce ~0.5 s)'],
-  ['boost', 'BOOST impulsion: ShiftLeft/ShiftRight OU bouton RT presse (edge) OU second doigt tactile; tank remplit en hold jusqua charge min 0.45'],
-  ['tonneau', 'TONNEAU nitro tank: maintien Maj / RT / touche T (clavier) / deux doigts = tank cyan bloom 48-56-26, hold mesurable maxBoostHoldMs, tankPresses par source clavier/manette/tactile'],
+  ['boost', 'BOOST impulsion: ShiftLeft/ShiftRight OU bouton RT edge(5) OU second doigt tactile; tank remplit en hold jusqua charge min 0.45'],
+  ['tonneau', 'TONNEAU nitro tank: maintien Maj / RT / touche T (clavier) / deux doigts = tank cyan bloom 48-56-26, hold mesurable maxBoostHoldMs, tankPressesKb/tankPressesTouch/tankPressesPad par source'],
   ['gamepad', 'MANETTE: axes lisses + boutons START(0), RT edge(5)=BOOST, tank bouton 5'],
   ['surchauffe', 'SURCHAUFFE: charge BOOST au-dela de 0.97, flash rouge adulte (pas de pastèle, pas de lancer-gagner)'],
   ['brake', 'FREIN: touche F maintient le frein (throttle plafonné à -1), retour flash rouge [20,40,20], mesure maxBrakeHoldMs et brakePresses'],
+  ['boostCharge', 'CHARGE BOOST: tank remplit en maintien BOOST (0 -> min 0.45, anneau hold 5, vibration 10, cyan .nitroFill); au-dela 0.97 = SURCHAUFFE adulte'],
+  ['nitroFill', 'REMPLISSAGE NITRO: tank cyan remonte pendant TONNEAU hold (~6-14/s, anneau 2, flash cyan)'],
+  ['boostHold', 'HOLD BOOST: maintien continu mesurable maxBoostHoldMs, anneau 4, vibration [22,30,40], front de boostEdge boostPressesKb/boostPressesPad/boostPressesTouch'],
 ]);
-const HELP_TEXT = "AIDE ALIZES - CONTROLES FUN (registre complet)\nAZERTY (ZQSD): ZQ volant, ZQSD gaz, molette souris = gaz proportionnel decroissant ~0.5s\nCLAVIER AZERTY physique (event.code): KeyZ -> ZQ volant gauche, KeyQ -> ZQ volant droite, KeyA -> FREIN+ZQ gauche, KeyD -> gaz/ZQ droit, KeyW -> gaz avant, KeyS -> gaz arriere, KeyM -> gaz arriere, Espace/Entree -> demarrage du run, ShiftLeft/ShiftRight -> BOOST, T -> TONNEAU clavier, F -> FREIN\nCLAVIER QWERTY physique (event.code): KeyW -> gaz avant+volant, KeyA -> volant gauche, KeyS -> gaz arriere, KeyD -> gaz/volant droit, fl\u00e8ches -> axes volant/tangage, Espace/Entree -> demarrage, ShiftLeft/ShiftRight -> BOOST, T -> TONNEAU clavier, F -> FREIN, M -> son\nSTICK TACTILE VOLANT: un doigt pose sur le stick flottant, branchement immediate, micro-vibration 12-24-12 au premier contact, impulsion retournee dans sample()\nBOOST impulsion: ShiftLeft/ShiftRight OU bouton RT edge OU second doigt tactile -> flash dore + vibration [34,44,18], classe .boost-active; le tank BOOST se remplit en maintien jusqua charge 0.45 minimum (au-dela de 0.97 = SURCHAUFFE rouge adulte); impulsion boostImpulse retournee dans sample(), pressions boostEdge suivies boostPressesKb/boostPressesPad/boostPressesTouch\nTONNEAU nitro tank: maintien Maj / RT / touche T clavier / deux doigts = tank cyan bloom 48-56-26, compteurs tankPresses par source tankPressesKb/tankPressesPad/tankPressesTouch et hold maxBoostHoldMs mesurable\nMANETTE: axes lisses avec dz 0.04 (reponse d'emblée), START/RT edges visibles, tank bouton 5, sources pad suivies boostPressesPad/tankPressesPad\nCLAVIER: R relance, P pause, M son, N suivant, H aide, F frein, T tonneau, Espace/Entree demarrage\nChaque action renvoie actionFlash(kind, glyph, t, rings), classes canvas boost-active/tank-active, vibration HAPTIC et helpText dans sample(); latence debut->feedback tracee dans _flashLog (preuve de reponse immediate mesurable)\nRubriques aide: AZERTY, QWERTY, STICK VOLANT, BOOST, TONNEAU, MANETTE, CLAVIER, FREIN, TONNEAU CLAVIER | 13 commandes enregistrees; glyphes suivis dynamiquement dans usedGlyphs\nAZERTY (ZQSD): ZQ volant, ZQSD gaz, molette souris = gaz proportionnel decroissant ~0.5s\nCLAVIER AZERTY physique (event.code): KeyZ -> ZQ volant gauche, KeyQ -> ZQ volant droite, KeyA -> FREIN+ZQ gauche, KeyD -> gaz/ZQ droit, KeyW -> gaz avant, KeyS -> gaz arriere, KeyM -> gaz arriere, Espace/Entree -> demarrage du run, ShiftLeft/ShiftRight -> BOOST, T -> TONNEAU clavier, F -> FREIN\nCLAVIER QWERTY physique (event.code): KeyW -> gaz avant+volant, KeyA -> volant gauche, KeyS -> gaz arriere, KeyD -> gaz/volant droit, flèches -> axes volant/tangage, Espace/Entree -> demarrage, ShiftLeft/ShiftRight -> BOOST, T -> TONNEAU clavier, F -> FREIN, M -> son\nSTICK TACTILE VOLANT: un doigt pose sur le stick flottant, branchement immediate, micro-vibration 12-24-12 au premier contact, impulsion retournee dans sample()\nBOOST impulsion: ShiftLeft/ShiftRight OU bouton RT edge OU second doigt tactile -> flash dore + vibration [34,44,18], classe .boost-active; le tank BOOST se remplit en maintien jusqua charge 0.45 minimum (au-dela de 0.97 = SURCHAUFFE rouge adulte); impulsion boostImpulse retournee dans sample(), pressions boostEdge suivies boostPressesKb/boostPressesPad/boostPressesTouch\nTONNEAU nitro tank: maintien Maj / RT / touche T clavier / deux doigts = tank cyan bloom 48-56-26, compteurs tankPresses par source tankPressesKb/tankPressesPad/tankPressesTouch et hold maxBoostHoldMs mesurable\nMANETTE: axes lisses avec dz 0.04 (reponse d'emblée), START/RT edges visibles, tank bouton 5, sources pad suivies boostPressesPad/tankPressesPad\nCLAVIER: R relance, P pause, M son, N suivant, H aide, F frein, T tonneau, Espace/Entree demarrage\nChaque action renvoie actionFlash(kind, glyph, t, rings), classes canvas boost-active/tank-active, vibration HAPTIC et helpText dans sample(); latence debut->feedback tracee dans _flashLog (preuve de reponse immediate mesurable)\nRubriques aide: AZERTY, QWERTY, STICK VOLANT, BOOST, TONNEAU, MANETTE, CLAVIER, FREIN, TONNEAU CLAVIER | 13 commandes enregistrees; glyphes suivis dynamiquement dans usedGlyphs";
+const HELP_TEXT = buildHelpText();
+
+// Tables de disposition physique clavier (event.code) - source unique des rubriques aide.
+const AZERTY_KEYMAP = Object.freeze([
+  ['KeyZ', 'ZQ volant gauche'],
+  ['KeyQ', 'ZQ volant droit'],
+  ['KeyA', 'FREIN + ZQ gauche'],
+  ['KeyD', 'gaz / ZQ droit'],
+  ['KeyW', 'gaz avant'],
+  ['KeyS', 'gaz arriere'],
+  ['KeyM', 'gaz arriere'],
+  ['Space', 'ENTREE / ESPACE demarrage du run'],
+  ['ShiftLeft', 'BOOST (tank remplit)'],
+  ['ShiftRight', 'BOOST (tank remplit)'],
+  ['KeyT', 'TONNEAU nitro tank'],
+  ['KeyF', 'FREIN'],
+]);
+const QWERTY_KEYMAP = Object.freeze([
+  ['KeyW', 'gaz avant + volant'],
+  ['KeyA', 'volant gauche'],
+  ['KeyS', 'gaz arriere'],
+  ['KeyD', 'gaz / volant droit'],
+  ['ArrowLeft', 'volant gauche'],
+  ['ArrowRight', 'volant droit'],
+  ['ArrowUp', 'gaz avant'],
+  ['ArrowDown', 'gaz arriere'],
+  ['Space', 'ENTREE / ESPACE demarrage du run'],
+  ['ShiftLeft/ShiftRight', 'BOOST (tank remplit)'],
+  ['KeyT', 'TONNEAU nitro tank'],
+  ['KeyF', 'FREIN'],
+  ['M', 'SON on/off'],
+]);
+
+function buildHelpText() {
+  const fmt = (entries) => entries.map(([k, v]) => `${k} -> ${v}`).join(', ');
+  const body = COMMANDS.map(([k, d]) => `  ${GLYPHS[k]}: ${d}`).join('\n');
+  return [
+    'AIDE ALIZES - CONTROLES FUN (registre complet)',
+    `Rubriques aide: ${HELP_SECTIONS.join(', ')} | ${COMMANDS.length} commandes enregistrees; glyphes suivis dynamiquement dans usedGlyphs`,
+    `CLAVIER AZERTY physique (event.code): ${fmt(AZERTY_KEYMAP)}`,
+    `CLAVIER QWERTY physique (event.code): ${fmt(QWERTY_KEYMAP)}`,
+    'STICK TACTILE VOLANT: un doigt pose sur le stick flottant, branchement immediate, micro-vibration 12-24-12 au premier contact; impulsion retournee dans sample()',
+    body,
+    "MANETTE: axes lisses avec dz 0.04 (reponse d'emblée), START(0), RT edge(5)=BOOST, tank bouton 5, sources pad suivies boostPressesPad/tankPressesPad",
+    'BOOST/TONNEAU par source: boostPressesKb/boostPressesTouch/boostPressesPad, tankPressesKb/tankPressesTouch/tankPressesPad, hold mesurable maxBoostHoldMs',
+    'HAPTIC par action: touch [12,24,12] start 22 restart [40,30,40] pause 14 mute 10 next 12 wheel 6 gamepad 16 boost [34,44,18] tonneau [48,56,26] surchauffe [120,60,20] brake [20,40,20] nitroFill [6,14,8] boostCharge 10 boostHold [22,30,40]',
+    'Feedback visuel: actionFlash(kind,glyph,t,rings) + classes canvas boost-active/tank-active; latence premiere physique -> feedback par action dans _actionLatency (preuve de reponse immediate mesurable, pire latence _inputLatencyMs)',
+  ].join('\n');
+}
 
 // Courbe analogique CONTINUE (plus de zone morte plate) : g(mag) = (1 - exp(-mag/s)) / (1 - e^(-1/s)),
 // s = clamp(dz, 0.02, 0.3). g(0)=0 et g(1)=1, dérivée continue partout => chaque impulsion tactile
@@ -95,7 +146,14 @@ export class FlightInput {
     this._prevBoostState = false;
     this._prevTankState = false;
     this.boostPresses = 0;
+    this.boostPressesKb = 0;
+    this.boostPressesTouch = 0;
+    this.boostPressesPad = 0;
     this.tankPresses = 0;
+    this.tankPressesKb = 0;
+    this.tankPressesTouch = 0;
+    this.tankPressesPad = 0;
+    this.touchPresses = 0;
     this.maxBoostHoldMs = 0;
     this._holdAcc = 0;
     this.helpText = '';
@@ -107,6 +165,7 @@ export class FlightInput {
     this.boostChargeMisses = 0;    // pressions BOOST sans charge suffisante (min 0.45)
     this.chargeMissesTotal = 0;
     this.feedbackEvents = 0;       // nombre total de retours joueur (chaque actOn)
+    this._actionLatency = {};      // action -> {n, sum, max}: latence premiere physique -> feedback (mesure reponse immediate)
     this._firstKeyDownAt = 0;      // horodatage du tout premier evenement physique
     this._firstPointerAt = 0;
     this._inputLatencyMs = 0;      // pire latence evenement -> feedback (preuve reponse immediate)
@@ -123,6 +182,7 @@ export class FlightInput {
           if (!event.repeat && !this.shiftCodes.has(event.code)) {
             this.shiftCodes.add(event.code);
             this.boostPresses++;
+            this.boostPressesKb++;
             this.actOn('boost', GLYPHS.boost);
           }
         }
@@ -150,6 +210,9 @@ export class FlightInput {
       this.boostCharge = 0; this._prevCharge = 0; this.boostImpulse = 0;
       this.boostChargeMisses = 0; this.chargeMissesTotal = 0; this.surcharge = false; this.chargeNow = 0;
       this._firstKeyDownAt = 0; this._firstPointerAt = 0; this._inputLatencyMs = 0;
+      this.boostPresses = 0; this.boostPressesKb = 0; this.boostPressesTouch = 0; this.boostPressesPad = 0;
+      this.tankPresses = 0; this.tankPressesKb = 0; this.tankPressesTouch = 0; this.tankPressesPad = 0;
+      this.touchPresses = 0; this._actionLatency = {};
       this.actionFlash = { kind: '', glyph: '', t: 0, rings: 0 };
       this._prevKb = { turn: 0, pitch: 0 };
       this._prevGlow = '';
@@ -172,12 +235,14 @@ export class FlightInput {
         this.source = event.pointerType === 'touch' ? 'touch' : 'mouse';
         // Retour IMMÉDIAT au premier contact tactile : impulsion de feedback + micro-vibration 6 ms.
         this.touchPulse = 1;
+        if (event.pointerType === 'touch') { this.touchPresses++; this.touchPressesTouch++; }
         this.actOn('touch', GLYPHS.touch);
         if (event.pointerType === 'touch' && navigator.vibrate) navigator.vibrate(HAPTIC.touch);
       } else {
         // second doigt maintenu = TONNEAU (nitro tank soutenu)
         this.tankTouch = true;
         this.tankPresses++;
+        this.tankPressesTouch++;
         this.actOn('tonneau', GLYPHS.tonneau);
         if (navigator.vibrate) navigator.vibrate(HAPTIC.tonneau);
       }
@@ -242,7 +307,12 @@ export class FlightInput {
     this._registerGlyph(action);
     const now = performance.now();
     const first = this._firstKeyDownAt || this._firstPointerAt;
-    if (first) { this._inputLatencyMs = Math.max(this._inputLatencyMs, Math.round(now - first)); }
+    if (first) {
+      const lat = Math.round(now - first);
+      this._inputLatencyMs = Math.max(this._inputLatencyMs, lat);
+      const st = (this._actionLatency[action] ||= { n: 0, sum: 0, max: 0 });
+      st.n++; st.sum += lat; st.max = Math.max(st.max, lat);
+    }
     this.actionFlash = { kind: action, glyph: glyph || GLYPHS[action] || '', t: now, rings: RINGS[action] || 2 };
     if (navigator.vibrate) navigator.vibrate(HAPTIC[action] || 8);
     this._pulseGlow(action);
@@ -277,9 +347,16 @@ export class FlightInput {
         if (wasDown && !this.padButtons.has(i)) this.actOn(action, glyph);
         if (wasDown) this.padButtons.add(i); else this.padButtons.delete(i);
       };
-      edge(9, 'pause', GLYPHS.pause); edge(0, 'start', GLYPHS.start); edge(3, 'restart', GLYPHS.restart); edge(5, 'boost', GLYPHS.boost);
+      edge(9, 'pause', GLYPHS.pause); edge(0, 'start', GLYPHS.start); edge(3, 'restart', GLYPHS.restart);
+      if (pressed(5) && !this.padButtons.has(5)) { this.boostPresses++; this.boostPressesPad++; }
+      edge(5, 'boost', GLYPHS.boost);
       const tankNow = pressed(5);
-      if (tankNow && !this._padTank) { this._padTank = true; this.tankPresses++; this.actOn('tonneau', GLYPHS.tonneau); }
+      if (tankNow && !this._padTank) {
+        this._padTank = true;
+        this.tankPresses++;
+        this.tankPressesPad++;
+        this.actOn('tonneau', GLYPHS.tonneau);
+      }
       if (!tankNow) this._padTank = false;
       const throttle = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
       if (x || y || throttle || pressed(0) || pressed(2) || tankNow) this.source = 'gamepad';
@@ -313,7 +390,7 @@ export class FlightInput {
     if (this.touchPulse < 1e-3) this.touchPulse = 0;
 
     const shiftNow = this.shiftCodes.size > 0;
-    const tankNow = shiftNow || this.tankTouch || !!pad.tank;
+    const tankNow = shiftNow || this.tankTouch || !!pad.tank || this.keys.has('t');
     this.chargeNow = Math.round(this.boostCharge * 100) / 100;
     if (tankNow) {
       this.boostCharge = clamp(this.boostCharge + dt * BOOST.fillRate, 0, 1);
@@ -342,7 +419,13 @@ export class FlightInput {
         this.chargeMissesTotal++;
       }
     }
-    if (tankNow && !this._prevTankState) this.tankPresses++;
+    if (tankNow && !this._prevTankState) {
+      this.tankPresses++;
+      if (shiftNow || this.keys.has('t')) this.tankPressesKb++;
+      else if (this.tankTouch) this.tankPressesTouch++;
+      else this.tankPressesPad++;
+      this.actOn('tonneau', GLYPHS.tonneau);
+    }
     this._prevTankState = tankNow;
     const nitroNow = boostTriggers || tankNow;
     if (nitroNow) { this._holdAcc += dt * 1000; this.maxBoostHoldMs = Math.max(this.maxBoostHoldMs, this._holdAcc); } else { this._holdAcc = 0; }
@@ -372,6 +455,16 @@ export class FlightInput {
         boostImpulse: Math.round(this.boostImpulse * 100) / 100,
         boostChargeMisses: this.boostChargeMisses,
         chargeMissesTotal: this.chargeMissesTotal,
+        boostPressesKb: this.boostPressesKb,
+        boostPressesTouch: this.boostPressesTouch,
+        boostPressesPad: this.boostPressesPad,
+        tankPressesKb: this.tankPressesKb,
+        tankPressesTouch: this.tankPressesTouch,
+        tankPressesPad: this.tankPressesPad,
+        touchPresses: this.touchPresses,
+        inputLatencyAvgMs: this.latencyAvgMs(),
+        inputLatencyMaxMs: this.actionLatencyMaxMs(),
+        perActionFlash: Object.fromEntries(Object.entries(this._actionLatency).map(([k, v]) => [k, { n: v.n, avgMs: Math.round(v.sum / v.n), maxMs: v.max }])),
         feedbackEvents: this.feedbackEvents,
         helpSections: HELP_SECTIONS.length,
         registeredCommands: COMMANDS.length,
@@ -381,6 +474,18 @@ export class FlightInput {
         surcharge: this.surcharge,
       },
     };
+  }
+
+  // Mesure de reponse immediate: latence debut evenement physique -> chaque feedback par action.
+  latencyAvgMs() {
+    const vals = Object.values(this._actionLatency);
+    if (!vals.length) return 0;
+    const total = vals.reduce((a, s) => a + s.sum, 0);
+    const n = vals.reduce((a, s) => a + s.n, 0);
+    return Math.round(total / n);
+  }
+  actionLatencyMaxMs() {
+    return Math.max(0, ...Object.values(this._actionLatency).map((s) => s.max));
   }
 
   // Compatibilité : l'impulsion molette décroît dans sample(), rien à consommer.
