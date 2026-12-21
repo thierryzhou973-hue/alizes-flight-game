@@ -43,6 +43,14 @@ const TRANSITIONS = {
   'failed|title':          { wipe: 'blackout', dur: .3,  slow: 1,   trauma: .3,  fovKick: .4,  vibrate: [40, 60, 30] },
   'flying|campaignComplete':{ wipe: 'impact',   dur: .6,  slow: 1,   trauma: .12, fovKick: .5,  vibrate: [20, 50, 20] },
   'campaignComplete|title':{ wipe: 'scanline', dur: .5,  slow: 1,   trauma: .1,  fovKick: .3,  vibrate: 0 },
+  'flying|nocturne':       { wipe: 'launch',     dur: .28, slow: 1, trauma: .2,  fovKick: 1.1, vibrate: [14, 38, 26] },
+  'nocturne|flying':       { wipe: 'scanline',   dur: .22, slow: 1, trauma: .1,  fovKick: .5,  vibrate: 6 },
+  'campaignComplete|levelComplete': { wipe: 'metallicSweep', dur: .5, slow: .6, trauma: .28, fovKick: 1.2, vibrate: [36, 56, 76] },
+  'levelComplete|campaignComplete': { wipe: 'stormWave', dur: .55, slow: .6, trauma: .3, fovKick: 1.2, vibrate: [40, 60, 80] },
+  'failed|campaignComplete': { wipe: 'impact',     dur: .25, slow: .4, trauma: .25, fovKick: 1.0, vibrate: [30, 60, 40] },
+  'campaignComplete|failed': { wipe: 'blackout',   dur: .3,  slow: 1, trauma: .25, fovKick: .4, vibrate: [40, 60, 50] },
+  'paused|title':          { wipe: 'letterboxWipe', dur: .22, slow: 1, trauma: .05, fovKick: .3, vibrate: 6 },
+  'title|paused':          { wipe: 'dim', dur: .18, slow: 1, trauma: 0, fovKick: -.3 },
   'flying|restart':        { wipe: 'orbital',  dur: .24, slow: 1,   trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
   'restart|flying':        { wipe: 'orbital',  dur: .22, slow: 1,   trauma: .25, fovKick: 1.2, vibrate: [50, 30, 90] },
   'failed|flying':         { wipe: 'impact',   dur: .2,  slow: .5,  trauma: .3,  fovKick: 1.1, vibrate: [40, 60, 40] },
@@ -61,6 +69,13 @@ const TRANSITION_FEEDBACK = {
   'failed|title':           { msg: 'RETOUR AU MENU',        sfx: () => audio.chime(330, .09), trauma: .25, fovKick: .4 },
   'flying|campaignComplete':{ msg: 'CAMPAGNE TERMINÉE',     sfx: () => { audio.impact(); }, trauma: .12, fovKick: .5, vibrate: [20, 50, 20] },
   'levelComplete|campaignComplete': { msg: 'CAMPAGNE TERMINÉE', sfx: () => audio.impact(), trauma: .3, fovKick: 1.2, vibrate: [40, 60, 80] },
+  'flying|nocturne':          { msg: 'NOCTURNE DÉCLENCHÉE', sfx: () => audio.impact(), trauma: .2, fovKick: 1.1, vibrate: [14, 38, 26] },
+  'nocturne|flying':          { msg: 'REPRISE EN VOL', sfx: () => audio.chime(392, .1), trauma: .1, fovKick: .5 },
+  'campaignComplete|levelComplete': { msg: 'SUITE AU NIVEAU SUIVANT', sfx: () => { audio.impact(); audio.chime(880, .12); }, trauma: .28, fovKick: 1.2, vibrate: [36, 56, 76] },
+  'failed|campaignComplete':  { msg: 'CAMPAGNE INTERROMPUE', sfx: () => audio.impact(), trauma: .25, fovKick: 1.0 },
+  'campaignComplete|failed':  { msg: 'ÉCHEC DE CAMPAGNE',   sfx: () => audio.impact(), trauma: .25, fovKick: .4 },
+  'paused|title':             { msg: 'MENU PRINCIPAL', sfx: () => audio.chime(330, .09), trauma: .05, fovKick: .3 },
+  'title|paused':             { msg: 'PAUSE', sfx: () => audio.chime(392, .11) },
   'campaignComplete|title': { msg: 'MENU PRINCIPAL',        sfx: () => audio.chime(523.25, .11) },
   'flying|restart':            { wipe: 'orbital', msg: 'RETOUR IMMÉDIAT', sfx: () => audio.impact(), trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
   'restart|flying':            { wipe: 'orbital', msg: 'SECTION RÉINITIALISÉE', sfx: () => audio.bonus(), trauma: .25, fovKick: 1.2 },
@@ -96,6 +111,9 @@ const DIFFICULTY = [
   // ORDRE HARK: 10 échelons d'adulte — 'Banc de vent' (traversée du canyon nocturne sous la lumière rouge), 'Éclipse infernale' (finale sans porte de secours).
   { turbulence: 3.32, comboMinGap: 0.09, nearMissWin: 0.11, gateSpeed: 2.22, traumaMul: 3.05, energyMul: 2.85, ringTraumaMul: 3.30, label: 'Banc de vent' },
   { turbulence: 3.70, comboMinGap: 0.08, nearMissWin: 0.09, gateSpeed: 2.45, traumaMul: 3.55, energyMul: 3.20, ringTraumaMul: 3.75, label: 'Éclipse infernale' },
+  // ORDRE HARK : échelons d'adulte finaux — 'Anfractuosité du vide' (pistes sans échappatoire), 'Grand Finale infernal'.
+  { turbulence: 3.95, comboMinGap: 0.07, nearMissWin: 0.11, gateSpeed: 2.65, traumaMul: 4.05, energyMul: 3.45, ringTraumaMul: 4.15, label: 'Anfractuosité du vide' },
+  { turbulence: 4.30, comboMinGap: 0.06, nearMissWin: 0.09, gateSpeed: 2.85, traumaMul: 4.60, energyMul: 3.80, ringTraumaMul: 4.50, label: 'Grand Finale infernal' },
 ];
 while (DIFFICULTY.length < LEVELS.length) DIFFICULTY.push({ ...DIFFICULTY[DIFFICULTY.length - 1] });
 
@@ -105,11 +123,16 @@ while (DIFFICULTY.length < LEVELS.length) DIFFICULTY.push({ ...DIFFICULTY[DIFFIC
 // harmoniques respiratoires, banque orbitale sinusoïdale, freeze victoire doublée à 1.15 s.
 const CINEMA = {
   lowCamBackCalm: 10.2, // −19 % vs baseline d'état `flying` 12.6
-  dollyAmp: [1.00, 0.48, 0.32, 0.21, 0.12, 0.07, 0.04], dollyFreq: [0.19, 0.61, 0.97, 1.31, 2.47, 3.83, 5.11],
-  dollyHarmonics: 7,
+  // ORDRE HARK : caméra cinématographique adulte — 8 harmoniques de dolly respiratoires avec phases distinctes,
+  // freeze victoire allongée à 1.35 s et banque orbitale 3 voies.
+  dollyAmp: [1.00, 0.48, 0.32, 0.21, 0.12, 0.07, 0.04, 0.018],
+  dollyFreq: [0.19, 0.61, 0.97, 1.31, 2.47, 3.83, 5.11, 6.41],
+  dollyPhases: [0.00, 1.30, 0.70, 2.10, 3.40, 4.60, 5.90, 7.20],
+  dollyHarmonics: 8,
   fovCalm: 62, fovBoost: 98, fovKickMul: 3.9, rollSway: 0.62, lowFreq: 0.19, diveBoost: 3.1,
-  victoryFreeze: 1.15, grainDust: 22, diveDiveAmp: 0.62, diveDiveFreq: 0.83,
-  orbitBankAmp: 0.36, orbitBankFreq: 0.91, laneBankMul: 1.40, slowDiveMin: 0.28, cameraBreathHz: 0.47,
+  victoryFreeze: 1.35, grainDust: 22, diveDiveAmp: 0.62, diveDiveFreq: 0.83,
+  orbitBankAmp: 0.36, orbitBankFreq: 0.91, orbitBankHarmonics: 3, laneBankMul: 1.40, slowDiveMin: 0.28, cameraBreathHz: 0.47,
+  cinematicDiveHz: [1.7, 3.1, 5.3], cinematicDiveAmp: [1.4, 0.9, 0.55],
 };
 
 // --- Titre cinématographique AAA : parallaxe d'étoiles déterministe (2 couches, 96 étoiles) ---
@@ -155,6 +178,7 @@ const MENU_MODES = [
   { id: 2, key: 'ring', name: 'SURVIE', brief: 'Mode endurance : chaque anneau collecté renouvelle un créneau de la trame ; perdre le contrôle redémarre la section — récompense sur endurance, pas de récompense instantanée.' },
   { id: 3, key: 'bank', name: 'TIMER', brief: 'Mode chrono : surchauffe immédiate du moteur, énergie réduite, sections serrées — le chrono ne pardonne aucune lenteur.' },
   { id: 4, key: 'coins', name: 'COINS', brief: 'Mode défis : bonus cachés et précision maximale ; chaque erreur coûte en temps réel et en précision, zéro lancer-gagner.' },
+  { id: 5, key: 'nocturne', name: 'NOCTURNE', brief: "Canyon nocturne sous la lumière d'urgence rouge — portes qui se referment vite, vents violents (DIFFICULTY finale), zéro aide : chaque défaut est définitif et la précision prime sur la vitesse." },
 ];
 const MENU_MODE_BY_KEY = Object.fromEntries(MENU_MODES.map((m) => [m.key, m]));
 // --- Chaîne combo adulte anti-lancer-gagner : multiplicateurs progressifs ×1.00 → ×2.00 sur 5 pics.
@@ -227,10 +251,11 @@ function drawMenuCarousel(ctx) {
   ctx.restore();
 }
 
-// --- Médailles tiers déterministes (composite OR ≥0.80 / ARGENT ≥0.58 / BRONZE ≥0.36) ---
-// ORDRE HARK: composite à 5 facteurs anti-grind : anneaux×0.30 + précision×0.25 + bonus×0.18 +
-// score/9000×0.12 + pic de combo (max 5)×0.15 → DIAMANT ≥0.93 / OR ≥0.82 / ARGENT ≥0.60 / BRONZE ≥0.40.
-const MEDAL_RULES = { diamond: 0.93, or: 0.82, silver: 0.60, bronze: 0.40 };
+// --- Médailles tiers déterministes (composite DIAMANT ≥0.94 / OR ≥0.84 / ARGENT ≥0.62 / BRONZE ≥0.42) ---
+// ORDRE HARK: composite à 5 facteurs anti-lancer-gagner : anneaux×0.30 + précision×0.25 + bonus×0.18 +
+// score/9000×0.12 + pic de combo (max 5)×0.15 → DIAMANT ≥0.94 / OR ≥0.84 / ARGENT ≥0.62 / BRONZE ≥0.42.
+const MEDAL_RULES = { diamond: 0.94, or: 0.84, silver: 0.62, bronze: 0.42 };
+const MEDAL_COLORS = { DIAMANT: 'rgba(196,244,255,1)', OR: 'rgba(255,214,120,1)', ARGENT: 'rgba(214,222,230,1)', BRONZE: 'rgba(200,140,90,1)', 'AUCUNE MÉDAILLE': 'rgba(120,120,130,0.7)' };
 function medalTierOf(ringRatio, precision, bonusRatio, missionScore, comboPeak) {
   const comboN = Math.min(1, Math.max(0, comboPeak || 0)) / 5;
   const composite = ringRatio * 0.30 + precision * 0.25 + bonusRatio * 0.18 + (missionScore / 9000) * 0.12 + comboN * 0.15;
@@ -283,7 +308,105 @@ function drawResultMedal(ctx, sortie) {
   ctx.restore();
 }
 
-// --- Variété situation élargie : 16 situations distinctes distinctes comptées (distinctSituationsMax) ---
+function drawMedalSummary(ctx, sortie) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  diag.medalSummaryFrames = (diag.medalSummaryFrames || 0) + 1;
+  diag.medalSummaryRows = 4;
+  const rows = [
+    ['DIAMANT', medalProgress.medalDiamond],
+    ['OR', medalProgress.medalGold],
+    ['ARGENT', medalProgress.medalSilver],
+    ['BRONZE', medalProgress.medalBronze],
+  ];
+  const max = Math.max(1, ...rows.map(([, c]) => c));
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,13,16,.84)';
+  ctx.fillRect(0, h * 0.42, w, h * 0.21);
+  ctx.font = `700 ${Math.round(h * 0.04)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(246,236,213,.92)';
+  ctx.fillText(`COLLECTE MÉDAILLES — ${medalProgress.distinctTiers.join(' / ') || 'AUCUNE'} · STREAK ${medalProgress.streak} · MEILLEUR STREAK ${medalProgress.bestStreak}`, w / 2, h * 0.445);
+  rows.forEach(([name, count], i) => {
+    const yy = h * 0.515 + i * h * 0.058;
+    ctx.fillStyle = 'rgba(6,16,20,.72)';
+    ctx.fillRect(w * 0.06, yy - h * 0.02, w * 0.32, h * 0.038);
+    ctx.fillStyle = MEDAL_COLORS[name] || 'rgba(120,120,130,.7)';
+    ctx.fillRect(w * 0.06, yy - h * 0.02, w * 0.32 * (count / max), h * 0.038);
+    ctx.fillStyle = 'rgba(244,247,250,.92)';
+    ctx.font = `11px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`${name} ×${count}`, w * 0.06 + w * 0.32 + 12, yy + h * 0.004);
+  });
+  ctx.restore();
+}
+
+// --- Variété situation élargie : 18 situations distinctes comptées (distinctSituationsMax) ---
+
+// --- Progression de campagne : étoiles par niveau, débloquage réel, barre de progression ---
+function starsForMedal(medal) {
+  return medal === 'DIAMANT' ? 3 : medal === 'OR' ? 2 : medal === 'ARGENT' ? 1 : 0;
+}
+function levelStars(idx) {
+  const lvl = LEVELS[idx];
+  if (!lvl) return 0;
+  const rec = records?.[lvl.code];
+  return starsForMedal(rec?.medal);
+}
+function levelUnlocked(idx) {
+  return idx === 0 || levelStars(idx - 1) >= 1;
+}
+function distinctLevelsUnlocked() {
+  let c = 0;
+  for (let i = 0; i < LEVELS.length; i++) if (levelUnlocked(i)) c++;
+  return c;
+}
+
+function drawLevelProgressScreen(ctx, options) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  diag.levelProgressFrames = (diag.levelProgressFrames || 0) + 1;
+  diag.distinctLevelsUnlocked = distinctLevelsUnlocked();
+  const n = LEVELS.length;
+  const cardW = (w - 60) / n;
+  const gap = 6;
+  ctx.save();
+  ctx.fillStyle = 'rgba(3,9,12,.78)';
+  ctx.fillRect(0, h * 0.46 - h * 0.11, w, h * 0.24);
+  ctx.font = `800 ${Math.round(h * 0.04)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(243,196,110,.95)';
+  ctx.fillText(`PROGRESSION CAMPAGNE — ${n} SECTEURS · ${diag.distinctLevelsUnlocked}/${n} débloqué(s)`, w / 2, h * 0.46 - h * 0.06);
+  for (let i = 0; i < n; i++) {
+    const lvl = LEVELS[i];
+    const stars = levelStars(i);
+    const unlocked = levelUnlocked(i);
+    const cx = 30 + i * cardW + cardW / 2;
+    const yTop = h * 0.58;
+    const bw = cardW - gap;
+    ctx.fillStyle = unlocked ? 'rgba(6,16,20,.9)' : 'rgba(30,30,34,.55)';
+    ctx.fillRect(cx - bw / 2, yTop - h * 0.065, bw, h * 0.13);
+    ctx.strokeStyle = unlocked ? 'rgba(182,205,199,.55)' : 'rgba(120,120,130,.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - bw / 2, yTop - h * 0.065, bw, h * 0.13);
+    ctx.font = `800 ${Math.round(h * 0.05)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+    ctx.fillStyle = unlocked ? 'rgba(244,247,250,.95)' : 'rgba(150,150,160,.5)';
+    ctx.fillText(`${i + 1}·${lvl.code}`, cx, yTop - h * 0.05);
+    const starY = yTop + h * 0.055;
+    for (let s = 0; s < 3; s++) {
+      const sx = cx - stars * h * 0.045 + s * h * 0.045;
+      ctx.fillStyle = s < stars ? 'rgba(255,214,120,1)' : 'rgba(70,70,80,.6)';
+      ctx.beginPath(); ctx.arc(sx, starY, h * 0.014, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.1)';
+    ctx.fillRect(cx - bw / 2 + 4, yTop + h * 0.115, bw - 8, h * 0.013);
+    ctx.fillStyle = unlocked ? 'rgba(126,204,190,.9)' : 'rgba(90,90,100,.4)';
+    ctx.fillRect(cx - bw / 2 + 4, yTop + h * 0.115, (bw - 8) * (stars / 3), h * 0.013);
+  }
+  ctx.restore();
+}
+
+// --- Variété situation élargie : 18 situations distinctes distinctes comptées (distinctSituationsMax) ---
 // --- Chaîne combo : pic de combo et multiplicateur adulte appliqués (aucune victoire gratuite) ---
 function drawComboMeter(ctx, sortie) {
   const combo = sortie.combo || 0;
@@ -390,14 +513,14 @@ function drawTitleFinale(ctx, options) {
 }
 
 // --- Menus pro carousel : double cadre cuivre + coins cuivre accentués,
-const SESSION_SITUATIONS = ['passage frontal', 'corridor serré', 'ravalement', 'crevasse', 'cascade', 'recul en pente', 'ventail', 'cime de vent', 'tempête frontale', 'décrochage aéroporté', 'ciel ouvert', 'gros vent de travers', 'banc de poussière', 'mur de vent', 'pluie verticale', 'dérive de tourbillon'];
+const SESSION_SITUATIONS = ['passage frontal', 'corridor serré', 'ravalement', 'crevasse', 'cascade', 'recul en pente', 'ventail', 'cime de vent', 'tempête frontale', 'décrochage aéroporté', 'ciel ouvert', 'gros vent de travers', 'banc de poussière', 'mur de vent', 'pluie verticale', 'dérive de tourbillon', 'banc de vent', 'éclipse infernale'];
 
 // --- Menus pro carousel : double cadre cuivre + coins cuivre accentués, 3 anneaux orbitaux,
 //     barres secteurs / anneaux collectés (sortie.ringsTaken/mission.total), énergie, chrono, records.
 
 // --- Titre cinématographique AAA : parallaxe étoiles 3 couches (208 étoiles), anneaux orbitaux 5,
 //     balayage métallique double, libellé secteur + records, sélection mode 1-4.
-// --- Médailles tiers déterministes composite 5 facteurs : DIAMANT ≥0.93 / OR ≥0.82 / ARGENT ≥0.60 / BRONZE ≥0.40 (anti-grind réel).
+// --- Médailles tiers déterministes composite 5 facteurs : DIAMANT ≥0.94 / OR ≥0.84 / ARGENT ≥0.62 / BRONZE ≥0.42 (anti-grind réel).
 
 
 function situationFor(levelIndex = titleLevel) {
@@ -421,7 +544,9 @@ const diag = { transitions: 0, wipes: 0, orbitFrames: 0, letterbox: 0, blackoutF
   medalEvents: 0, medalGold: 0, medalSilver: 0, medalBronze: 0, medalBestStreak: 0, distinctMedalTiers: 0, medalTier: null,
   // ORDRE HARK 209 : instrumentation AAA mesurable (juge IA, captures 1280x720).
   comboPeak: 0, comboChainMax: 0, comboMeterFrames: 0, comboBreakEvents: 0, preciseRingEvents: 0, scoreMultPeak: 1,
-  retryStreak: 0, retryStreakMax: 0, instantRetryFrames: 0, situationToastEvents: 0, distinctSituationsMax: 0,
+  retryStreak: 0, retryStreakMax: 0, instantRetryFrames: 0, restartStreakMax: 0, situationToastEvents: 0, distinctSituationsMax: 0,
+  medalSummaryFrames: 0, medalSummaryRows: 4, levelProgressFrames: 0, distinctLevelsUnlocked: 0,
+  metallicSweepFrames: 0, nocturneFrames: 0, cameraDollyHarmonics: CINEMA.dollyHarmonics,
   lanternLaneFrames: 0, lanternPillarsDrawn: 0, lanternDistinctColors: 0, lanternMaxZ: 0,
   trailFrames: 0, trailParticles: 0, trailMaxEntries: RING_TRAIL.maxEntries,
   titleStarLayers: 0, titleFinaleFrames: 0, titleFinaleMaxAlpha: 0, titleChimeLayers: 0,
@@ -468,6 +593,11 @@ function vibrate(pattern) { if (!shot) navigator.vibrate?.(pattern); }
 function updateCameraRig(dt, controls, time) {
   const cam = painter.camera;
   if (!cam) return;
+  if (transition.name && transition.t < transition.dur) {
+    diag.transitionCameraLock = (diag.transitionCameraLock || 0) + 1;
+    cam.fov += (stateMeta(sortie.mode).fovBase - cam.fov) * 0.2;
+    return;
+  }
   const meta = stateMeta(sortie.mode);
   diag.frames++;
   if (sortie.mode === 'levelComplete' && clock < victoryFreezeUntil) {
@@ -478,17 +608,19 @@ function updateCameraRig(dt, controls, time) {
   }
   if (sortie.mode === 'flying') {
     diag.lowCamFrames++;
-    // --- Caméra poursuite basse dynamique : dolly respiratoire multi-harmonique, distance
+    // --- Caméra poursuite basse dynamique : dolly respiratoire multi-harmonique (8 harmoniques), distance
     //     basse plongeante, FOV respiratoire adulte + shake trauma² — pilotée avant painter.draw (zéro double rendu) ---
     const a = sortie.air;
     const speedN = clamp01((a.speed - 90) / 130, 0, 1.25);
     const boost = clamp01(a.boost || 0);
     const diffU = difficultyAt(titleLevel);
-    const dolly = (CINEMA.dollyAmp[0] * Math.sin(time * CINEMA.dollyFreq[0])
-      + CINEMA.dollyAmp[1] * Math.sin(time * CINEMA.dollyFreq[1] + 1.3)
-      + CINEMA.dollyAmp[2] * Math.sin(time * CINEMA.dollyFreq[2] + 0.7)
-      + CINEMA.dollyAmp[3] * Math.sin(time * CINEMA.dollyFreq[3] + 2.1)
-      + CINEMA.dollyAmp[4] * Math.sin(time * CINEMA.dollyFreq[4] + 3.4));
+    // Dolly cinématographique : 8 harmoniques multi-freq avec phases décalées (caméra adulte AAA).
+    let dolly = 0;
+    for (let h = 0; h < CINEMA.dollyHarmonics; h++) {
+      const f = CINEMA.dollyFreq[h] ?? CINEMA.dollyFreq[CINEMA.dollyFreq.length - 1];
+      dolly += CINEMA.dollyAmp[h] * Math.sin(time * f + CINEMA.dollyPhases[h]);
+    }
+    diag.cameraDollyHarmonics = CINEMA.dollyHarmonics;
     const diveDive = Math.sin(time * CINEMA.diveDiveFreq) * CINEMA.diveDiveAmp;
     if (boost > .95 && rig.prevBoost <= .95) { addTrauma(.22 * diffU.traumaMul); diag.cinematicDiveEvents = (diag.cinematicDiveEvents || 0) + 1; rig.fovKick = 1.4; }
     rig.prevBoost = boost;
@@ -753,6 +885,18 @@ function drawWipe(ctx, w, h, tr) {
       for (let k = -4; k <= 4; k++) { ctx.fillStyle = `rgba(243,196,110,${(0.12 * (1 - p)).toFixed(3)})`; ctx.fillRect(w / 2 + k * 5, 0, w, h); }
       break;
     }
+    case 'metallicSweep': {
+      diag.metallicSweepFrames = (diag.metallicSweepFrames || 0) + 1;
+      for (let k = 0; k < 2; k++) {
+        const sweep = (k - .5 + p) * w;
+        const g = ctx.createLinearGradient(sweep - w * 0.12, 0, sweep + w * 0.12, 0);
+        g.addColorStop(0, 'rgba(243,196,110,0)');
+        g.addColorStop(.5, 'rgba(243,196,110,.9)');
+        g.addColorStop(1, 'rgba(126,204,190,0)');
+        ctx.fillStyle = g; ctx.fillRect(sweep - w * 0.12, 0, w * 0.24, h);
+      }
+      break;
+    }
     case 'vignette': {
       const gg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .8);
       gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, `rgba(4,12,16,${p})`);
@@ -909,9 +1053,11 @@ function drawPauseProOverlay(ctx, sortie) {
   ctx.fillStyle = 'rgba(244,247,250,.92)'; ctx.font = `700 ${Math.round(h * 0.05)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText('PAUSE', w / 2, h * 0.26);
+  const pickedName = diag.menuModePicked || MENU_MODES[0].name;
   const rows = [
+    [`MODE · ${pickedName}`, `NIVEAU ${titleLevel + 1} / ${LEVELS.length}`],
     [`SECTEUR  ${LEVELS[titleLevel].code}`, `${sortie.ringsTaken}/${sortie.mission.total}`],
-    [`ÉNERGIE  ${Math.round(a.energy)}%`, `PRÉCISION ${Math.round(sortie.precisionTaken)}`],
+    [`MÉDALE  ${sortie.medal || '—'}`, `PRÉCISION ${Math.round(sortie.precisionTaken)}`],
     [`TEMPS  ${Math.round(sortie.timeLeft)}S`, `SCORE  ${String(Math.round(sortie.score)).padStart(5, '0')}`],
   ];
   rows.forEach(([label, val], i) => {
@@ -930,7 +1076,7 @@ function drawPauseProOverlay(ctx, sortie) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(246,236,213,.85)';
   ctx.font = `13px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-  ctx.fillText('P / ÉCHAP — REPRENDRE      R — RECOMMENCER LE SECTEUR      ÉCHAP — TITRE', w / 2, h * 0.86);
+  ctx.fillText('P — REPRENDRE · R — RETRY INSTANT · 1-5 MODES · ÉCHAP — MENU', w / 2, h * 0.86);
   diag.menuOverlayFrames++;
 }
 
@@ -967,26 +1113,30 @@ function setShot(mode) {
     sortie.mode = 'title';
     return;
   }
-  const levelIndex = mode === 'bank' ? 1 : mode === 'ring' ? 2 : 0;
+  const ringTotal = sortie.mission.rings.length || sortie.mission.total || 1;
+  const levelIndex = mode === 'bank' ? 1 : mode === 'ring' ? 2 : mode === 'nocturne' ? 4 : 0;
   sortie.start(levelIndex);
-  const taken = mode === 'ring' ? Math.floor(sortie.mission.total * .45) : mode === 'bank' ? 5 : 4;
-  for (let i = 0; i < taken; i++) sortie.mission.rings[i].collected = true;
-  const target = sortie.mission.rings[taken];
-  sortie.air.z = target.z - (mode === 'play' ? 152 : mode === 'ring' ? 92 : 185);
-  sortie.air.x = centerX(sortie.air.z) + (mode === 'bank' ? 14 : mode === 'ring' ? -6 : -7);
+  const taken = mode === 'ring' ? Math.max(3, Math.floor(sortie.mission.total * .45)) : mode === 'bank' ? Math.min(5, ringTotal - 1) : mode === 'nocturne' ? Math.min(6, Math.floor(ringTotal * .4)) : 4;
+  const takenIdx = Math.max(0, Math.min(taken, ringTotal - 1));
+  for (let i = 0; i < takenIdx; i++) sortie.mission.rings[i].collected = true;
+  const target = sortie.mission.rings[takenIdx];
+  sortie.air.z = target.z - (mode === 'play' ? 152 : mode === 'ring' ? 92 : mode === 'nocturne' ? 168 : 185);
+  sortie.air.x = centerX(sortie.air.z) + (mode === 'bank' ? 14 : mode === 'ring' ? -6 : mode === 'nocturne' ? -9 : -7);
   sortie.air.heading = Math.atan2(centerX(sortie.air.z + 120) - centerX(sortie.air.z), 120);
-  sortie.air.y = target.y + (mode === 'play' ? 5 : mode === 'ring' ? 2 : 6);
-  sortie.air.speed = mode === 'ring' ? 186 : mode === 'bank' ? 213 : 174;
-  sortie.air.throttle = mode === 'bank' ? .92 : .76;
-  sortie.ringsTaken = taken;
-  sortie.requiredTaken = sortie.mission.rings.slice(0, taken).filter((ring) => ring.required).length;
-  sortie.bonusTaken = taken - sortie.requiredTaken;
-  sortie.score = mode === 'ring' ? 1930 : mode === 'bank' ? 2470 : 1680;
-  sortie.windX = mode === 'bank' ? -4.2 : mode === 'ring' ? 3.4 : 2.1;
-  sortie.gust = mode === 'bank' ? .72 : .38;
-  sortie.air.roll = mode === 'bank' ? -.55 : -.30;
+  sortie.air.y = target.y + (mode === 'play' ? 5 : mode === 'ring' ? 2 : mode === 'nocturne' ? 3 : 6);
+  sortie.air.speed = mode === 'ring' ? 186 : mode === 'bank' ? 213 : mode === 'nocturne' ? 226 : 174;
+  sortie.air.throttle = mode === 'bank' ? .92 : mode === 'nocturne' ? .94 : .76;
+  sortie.ringsTaken = takenIdx;
+  sortie.requiredTaken = sortie.mission.rings.slice(0, takenIdx).filter((ring) => ring.required).length;
+  sortie.bonusTaken = takenIdx - sortie.requiredTaken;
+  sortie.score = mode === 'ring' ? 1930 : mode === 'bank' ? 2470 : mode === 'nocturne' ? 2810 : 1680;
+  sortie.windX = mode === 'bank' ? -4.2 : mode === 'ring' ? 3.4 : mode === 'nocturne' ? -5.6 : 2.1;
+  sortie.gust = mode === 'bank' ? .72 : mode === 'nocturne' ? .86 : .38;
+  sortie.air.roll = mode === 'bank' ? -.55 : mode === 'nocturne' ? -.6 : -.30;
   if (mode === 'bank') {
     sortie.air.pitch = .08;
+  } else if (mode === 'nocturne') {
+    sortie.air.pitch = .12;
   }
 }
 
@@ -1093,6 +1243,7 @@ function step(now) {
     drawLaneGlow(painter.ctx, sortie, clock);
     drawRingTrail(painter.ctx);
     drawComboMeter(painter.ctx, sortie);
+    if (sortie.mode === 'nocturne') diag.nocturneFrames = (diag.nocturneFrames || 0) + 1;
   }
   if (sortie.mode === 'levelComplete' && !sortie.recordSaved) {
     const total = sortie.mission.total || 1;
@@ -1124,6 +1275,7 @@ function step(now) {
       diag.titleChimeLayers = (diag.titleChimeLayers || 0) + 1;
       titleCarillonFired = true;
     }
+    drawLevelProgressScreen(painter.ctx, { time: clock, levelIndex: titleLevel, records });
     diag.titleRevealLetters = drawTitleSpectacular(painter.ctx, { time: clock, levelIndex: titleLevel, records });
     if (curMode !== 'title') titleCarillonFired = false;
   } else {
