@@ -34,8 +34,8 @@ const ARCH_Z = [1900, 4100, 6200, 8200, 10400, 12700];
 const RUIN_ARCH_Z = [4600, 11600];
 const BRIDGE_Z = 7200;
 const WATERFALL_Z = 10450;
-const VILLAGE_Z = [2700, 6400, 9900, 13600, 15800];
-const GODRAY_COUNT = 16;
+const VILLAGE_Z = [2700, 6400, 9900, 11900, 13600, 15400];
+const GODRAY_COUNT = 24;
 
 function colorFromHex(hex) {
   return globalThis.THREE ? new globalThis.THREE.Color(hex) : null;
@@ -123,18 +123,18 @@ function paintRockTexture(ctx, size) {
     ctx.closePath();
     ctx.fill();
   }
-  // Grain minéral rocheux : 31200 particules de poussière et micro-fissures,
-  // flecks chaudes sur les zones éclairées rasantes (+52 % de densité).
-  for (let i = 0; i < 31200; i++) {
+  // Grain minéral rocheux : 40000 particules de poussière et micro-fissures,
+  // flecks chaudes sur les zones éclairées rasantes (+28 % de densité).
+  for (let i = 0; i < 40000; i++) {
     const x = hash2(i, 149) * size;
     const y = hash2(i, 151) * size;
     const r = .3 + hash2(i, 157) * 2.4;
     ctx.fillStyle = hash2(i, 163) > .48 ? 'rgba(255,220,170,.13)' : (hash2(i, 169) > .58 ? 'rgba(255,240,210,.10)' : 'rgba(58,34,24,.16)');
     ctx.fillRect(x, y, r, r * .7);
   }
-  // Fissures verticales ramifiées : 90 fissures sinueuses avec deux branches
+  // Fissures verticales ramifiées : 115 fissures sinueuses avec deux branches
   // à 40 % des places, la roche craquelée sous le soleil doré.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 115; i++) {
     let x = hash2(i, 167) * size;
     ctx.strokeStyle = `rgba(40,24,20,${.12 + hash2(i, 173) * .2})`;
     ctx.lineWidth = .6 + hash2(i, 179) * 1.8;
@@ -226,7 +226,7 @@ function paintFloorTexture(ctx, size) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   // Strates de couches de sol croisées, cohérentes avec les parois du canyon.
-  for (let band = 0; band < 110; band++) {
+  for (let band = 0; band < 150; band++) {
     const y0 = hash2(band, 211) * size;
     const amp = 1.5 + hash2(band, 223) * 8;
     const freq = .005 + hash2(band, 229) * .014;
@@ -390,7 +390,7 @@ function paintDecalTexture(ctx, size) {
 const PLANE_SECTIONS = [
   [-4.95, .045, .07], [-4.6, .18, .23], [-4.15, .34, .38], [-3.55, .48, .5],
   [-2.6, .54, .58], [-1.25, .58, .62], [-0.55, .565, .61], [0.25, .575, .615],
-  [.2, .57, .59], [1.55, .52, .55], [2.75, .46, .5], [3.65, .39, .45],
+  [0.95, .545, .585], [1.30, .52, .555], [1.55, .52, .55], [2.75, .46, .5], [3.65, .39, .45],
   [4.22, .27, .33], [4.55, .12, .16],
 ];
 const FUSELAGE_RIVETS = PLANE_SECTIONS.length * 12;
@@ -816,10 +816,8 @@ export class CanyonRenderer {
         const ao = clamp(.58 + t * .62, 0, 1.15) * (1 - alcove * .3 * (1 - t))
           * (.72 + bandSharp * .38) * (.82 + fine * .3);
         tmpColor.multiplyScalar(ao);
-        if (c === 0) tmpColor.lerp(dark, .28);
-        else if (c === 1) tmpColor.lerp(dark, .18);
-        // Les deux strates d'affleurement gardent l'heure dorée, jamais le bleu froid.
-        // Heure dorée : paroi droite embrasée, paroi gauche en ombre froide bleutée.
+        // Crêtes chauffées d'une strate à l'autre : aucune teinte froide ni noire sur les marches
+        // de bord de cale, le canyon brille du soleil doré en entier.
         if (side > 0) tmpColor.offsetHSL(-.014, .075, .028 * (1 - t * .4));
         else tmpColor.offsetHSL(.028, -.05, -.032);
         const facing = side < 0 ? clamp(-centerDX(z), -1, 1) : clamp(centerDX(z), -1, 1);
@@ -927,6 +925,33 @@ export class CanyonRenderer {
     ribbon.name = 'saltRibbon';
     ribbon.receiveShadow = true;
     this.scene.add(ribbon);
+    // Bosselé de galets sur la bande de sel : chaque pierre bosselée capte la lumière rasante,
+    // la nappe de sel ne reste plus une lame lisse mais un relief traversé de cailloux.
+    const SALT_GRAVEL = 140;
+    const pebbleGeometry = new THREE.BoxGeometry(0.7, 0.7, 0.7);
+    const gravel = new THREE.InstancedMesh(pebbleGeometry, this.rockMaterial, SALT_GRAVEL);
+    const matSalt = new THREE.Matrix4();
+    const colSalt = new THREE.Color();
+    for (let p = 0; p < SALT_GRAVEL; p++) {
+      const pz = hash2(p, 8203) * 15500;
+      const halfP = 4.5 + Math.sin(pz * .008) * 2.2;
+      const px = centerX(pz) + (hash2(p, 8201) - .5) * (halfP * 2 + 4);
+      const py = floorY(pz) + 7.2 + hash2(p, 8205) * 2.2;
+      const s = 0.4 + hash2(p, 8207) * 1.5;
+      matSalt.compose(
+        new THREE.Vector3(px, py, pz),
+        new THREE.Quaternion(),
+        new THREE.Vector3(s, s * (0.5 + hash2(p, 8209) * 0.7), s),
+      );
+      gravel.setMatrixAt(p, matSalt);
+      colSalt.setHSL(.055 + hash2(p, 8211) * .03, .25 + hash2(p, 8213) * .15, .3 + hash2(p, 8215) * .15);
+      gravel.setColorAt(p, colSalt);
+    }
+    gravel.instanceMatrix.needsUpdate = true;
+    if (gravel.instanceColor) gravel.instanceColor.needsUpdate = true;
+    gravel.receiveShadow = true;
+    this.scene.add(gravel);
+    this._saltGravel = gravel;
   }
 
   _buildWorldDetail() {
@@ -939,7 +964,7 @@ export class CanyonRenderer {
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
-    for (let i = 0; i < 340; i++) {
+    for (let i = 0; i < 430; i++) {
       const z = hash2(i, 307) * 15500;
       const side = i % 2 ? -1 : 1;
       const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
@@ -958,9 +983,9 @@ export class CanyonRenderer {
     this.scene.add(this.boulders);
 
     const mesaGeometry = new THREE.CylinderGeometry(.42, 1, 1, 7, 3);
-    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 100);
+    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 130);
     this.mesas.name = 'backgroundMesas';
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 100; i++) {
       const z = 500 + hash2(i, 401) * 14500;
       const side = i % 2 ? -1 : 1;
       const height = 170 + hash2(i, 409) * 480;
@@ -990,7 +1015,7 @@ export class CanyonRenderer {
     spireGeometry.computeVertexNormals();
     this.spires = new THREE.InstancedMesh(spireGeometry, this.rockMaterial, 290);
     this.spires.name = 'canyonSpires';
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 290; i++) {
       const z = 180 + hash2(i, 503) * 15100;
       const side = i % 2 ? -1 : 1;
       const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
@@ -1109,10 +1134,10 @@ export class CanyonRenderer {
         : [canyonRightEdge(z) + 3, deckY + h + 6, z];
       addBeam(group, anchor, [x, deckY + 6, z], 0.05, this.goldMaterial);
     }
-    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 128);
+    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 160);
     const dummy = new THREE.Object3D();
-    const plankLen = (zR - zL) / 128;
-    for (let i = 0; i < 128; i++) {
+    const plankLen = (zR - zL) / 160;
+    for (let i = 0; i < 160; i++) {
       const x = zL + plankLen * (i + 0.5);
       dummy.position.set(x, deckY + Math.sin(i * 0.55 + hash2(i, 7301) * 6) * 0.6, z);
       dummy.scale.set(plankLen, 1, 1);
@@ -1129,8 +1154,8 @@ export class CanyonRenderer {
       rail.position.set(railX, deckY + 0.5, z);
       group.add(rail);
     }
-    // Lanternes dorees le long du pont
-    for (let i = 0; i < 10; i++) {
+    // Lanternes dorees le long du pont (14 au lieu de 10, +40 % de lumieres au pont suspendu)
+    for (let i = 0; i < 14; i++) {
       const x = zL + plankLen * (i + 0.5);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 6), this.copperMaterial);
       post.position.set(x, deckY - 0.55, z);
@@ -1167,7 +1192,7 @@ export class CanyonRenderer {
     pool.frustumCulled = false;
     this.poolMaterial.uniforms.clockSec.value = 0;
     this.scene.add(pool);
-    const N = 900;
+    const N = 1200;
     const positions = new Float32Array(N * 3);
     const speeds = new Float32Array(N);
     for (let i = 0; i < N; i++) {
@@ -1235,9 +1260,9 @@ export class CanyonRenderer {
     const sd = new THREE.Vector3(26, 4, -192).normalize();
     const azimuth = Math.atan2(sd.x, sd.z);
       for (let i = 0; i < GODRAY_COUNT; i++) {
-      const geo = new THREE.BoxGeometry(240 + hash2(i, 8001) * 140, 48, 0.7);
+      const geo = new THREE.BoxGeometry(300 + hash2(i, 8001) * 200, 56, 0.8);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: 0xffe6c2, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false,
+        color: 0xffe6c2, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false,
       }));
       mesh.rotation.y = azimuth;
       mesh.frustumCulled = false;
@@ -1461,7 +1486,7 @@ export class CanyonRenderer {
       blade.add(tip);
       prop.add(blade);
     }
-    const propDisc = new THREE.Mesh(new THREE.CircleGeometry(1.82, 36), new THREE.MeshBasicMaterial({ color: 0xf3d7ad, transparent: true, opacity: .09, side: THREE.DoubleSide, depthWrite: false }));
+    const propDisc = new THREE.Mesh(new THREE.CircleGeometry(1.82, 36), new THREE.MeshBasicMaterial({ color: 0xf3d7ad, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
     prop.add(propDisc);
     hero.add(prop);
     this.propeller = prop;
@@ -2005,9 +2030,9 @@ export class CanyonRenderer {
     const ctx = this.ctx;
     const w = this.width, h = this.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#173742');
-    sky.addColorStop(.52, '#c78662');
-    sky.addColorStop(1, '#35231f');
+    sky.addColorStop(0, '#5a3820');
+    sky.addColorStop(.52, '#dfa96d');
+    sky.addColorStop(1, '#4a3020');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(246,229,197,.82)';
