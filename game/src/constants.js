@@ -79,8 +79,11 @@ export const Constants = Object.freeze({
       { id: 3, spawnEveryMs: 1940, enemyHp: 3, distanceStep: 1000, speedMul: 1.38 },
       { id: 4, spawnEveryMs: 1440, enemyHp: 4, distanceStep: 720, speedMul: 1.60 },
       { id: 5, spawnEveryMs: 816, enemyHp: 5, distanceStep: 460, speedMul: 1.85 },
+      // v2.0 — deux niveaux supplémentaires (A05/A06), difficulté poursuivie.
+      { id: 6, spawnEveryMs: 700, enemyHp: 6, distanceStep: 400, speedMul: 2.00 },
+      { id: 7, spawnEveryMs: 600, enemyHp: 7, distanceStep: 350, speedMul: 2.15 },
     ]),
-    levelCount: 5,
+    levelCount: 7,
     boostChargeThreshold: 0.72,
     stallBuffetThreshold: 0.55,
     mobileSpawnMul: 1.12,
