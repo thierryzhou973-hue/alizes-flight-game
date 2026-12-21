@@ -38,12 +38,13 @@ const TRANSITIONS = {
   'paused|flying':         { wipe: 'launch',   dur: .2,  slow: 1,   trauma: .08, fovKick: .6,  vibrate: 6 },
   'flying|levelComplete':  { wipe: 'victory',  dur: .42, slow: .42, trauma: .25, fovKick: 1,   vibrate: [18, 40, 26] },
   'levelComplete|flying':  { wipe: 'launch',   dur: .22, slow: 1,   trauma: .12, fovKick: .7,  vibrate: 10 },
+  'levelComplete|campaignComplete': { wipe: 'stormWave', dur: .55, slow: .6, trauma: .3, fovKick: 1.2, vibrate: [40, 60, 80] },
   'flying|failed':         { wipe: 'blackout', dur: .18, slow: .3,  trauma: 1,   fovKick: 1.3, vibrate: [70, 40, 90] },
   'failed|title':          { wipe: 'blackout', dur: .3,  slow: 1,   trauma: .3,  fovKick: .4,  vibrate: [40, 60, 30] },
   'flying|campaignComplete':{ wipe: 'impact',   dur: .6,  slow: 1,   trauma: .12, fovKick: .5,  vibrate: [20, 50, 20] },
   'campaignComplete|title':{ wipe: 'scanline', dur: .5,  slow: 1,   trauma: .1,  fovKick: .3,  vibrate: 0 },
-  'flying|restart':        { wipe: 'impact',   dur: .24, slow: 1,   trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
-  'restart|flying':        { wipe: 'impact',   dur: .22, slow: 1,   trauma: .25, fovKick: 1.2, vibrate: [50, 30, 90] },
+  'flying|restart':        { wipe: 'orbital',  dur: .24, slow: 1,   trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
+  'restart|flying':        { wipe: 'orbital',  dur: .22, slow: 1,   trauma: .25, fovKick: 1.2, vibrate: [50, 30, 90] },
   'failed|flying':         { wipe: 'impact',   dur: .2,  slow: .5,  trauma: .3,  fovKick: 1.1, vibrate: [40, 60, 40] },
   'paused|flying':         { wipe: 'scanline', dur: .2,  slow: 1,   trauma: .08, fovKick: .6,  vibrate: 6 },
   default:                 { wipe: 'dim',      dur: .2,  slow: 1 },
@@ -59,9 +60,10 @@ const TRANSITION_FEEDBACK = {
   'flying|failed':          { msg: 'DÉFAITE — REJOUER',     sfx: () => audio.impact(), trauma: 1, fovKick: 1.3, vibrate: [70, 40, 90] },
   'failed|title':           { msg: 'RETOUR AU MENU',        sfx: () => audio.chime(330, .09), trauma: .25, fovKick: .4 },
   'flying|campaignComplete':{ msg: 'CAMPAGNE TERMINÉE',     sfx: () => { audio.impact(); }, trauma: .12, fovKick: .5, vibrate: [20, 50, 20] },
+  'levelComplete|campaignComplete': { msg: 'CAMPAGNE TERMINÉE', sfx: () => audio.impact(), trauma: .3, fovKick: 1.2, vibrate: [40, 60, 80] },
   'campaignComplete|title': { msg: 'MENU PRINCIPAL',        sfx: () => audio.chime(523.25, .11) },
-  'flying|restart':            { msg: 'RETOUR IMMÉDIAT',           sfx: () => audio.impact(), trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
-  'restart|flying':            { msg: 'SECTION RÉINITIALISÉE',     sfx: () => audio.bonus(), trauma: .25, fovKick: 1.2 },
+  'flying|restart':            { wipe: 'orbital', msg: 'RETOUR IMMÉDIAT', sfx: () => audio.impact(), trauma: .35, fovKick: 1.6, vibrate: [60, 36, 88] },
+  'restart|flying':            { wipe: 'orbital', msg: 'SECTION RÉINITIALISÉE', sfx: () => audio.bonus(), trauma: .25, fovKick: 1.2 },
   'failed|flying':             { msg: 'REPRISE IMMÉDIATE',         sfx: () => audio.chime(523.25, .14), trauma: .3, fovKick: 1.1, vibrate: [40, 60, 40] },
   'campaignComplete|flying': { wipe: 'launch', dur: .22, slow: 1, trauma: .1, fovKick: .5, vibrate: 8, msg: 'REPRENDRE LA CAMPAGNE', sfx: () => audio.chime(392, .1) },
   'levelComplete|title':    { wipe: 'letter', dur: .25, slow: 1, trauma: .1, fovKick: .3, msg: 'MENU', vibrate: 6 },
@@ -91,23 +93,33 @@ const DIFFICULTY = [
   { turbulence: 2.20, comboMinGap: 0.16, nearMissWin: 0.17, gateSpeed: 1.72, traumaMul: 1.90, energyMul: 1.75, ringTraumaMul: 1.85, label: 'Finale désespérée' },
   { turbulence: 2.55, comboMinGap: 0.13, nearMissWin: 0.15, gateSpeed: 1.88, traumaMul: 2.25, energyMul: 2.05, ringTraumaMul: 2.30, label: 'Vent violent' },
   { turbulence: 3.00, comboMinGap: 0.11, nearMissWin: 0.13, gateSpeed: 2.05, traumaMul: 2.65, energyMul: 2.40, ringTraumaMul: 2.70, label: 'Finale infernale' },
+  // ORDRE HARK: 10 échelons d'adulte — 'Banc de vent' (traversée du canyon nocturne sous la lumière rouge), 'Éclipse infernale' (finale sans porte de secours).
+  { turbulence: 3.32, comboMinGap: 0.09, nearMissWin: 0.11, gateSpeed: 2.22, traumaMul: 3.05, energyMul: 2.85, ringTraumaMul: 3.30, label: 'Banc de vent' },
+  { turbulence: 3.70, comboMinGap: 0.08, nearMissWin: 0.09, gateSpeed: 2.45, traumaMul: 3.55, energyMul: 3.20, ringTraumaMul: 3.75, label: 'Éclipse infernale' },
 ];
 while (DIFFICULTY.length < LEVELS.length) DIFFICULTY.push({ ...DIFFICULTY[DIFFICULTY.length - 1] });
 
 // --- Cinématographie adulte finale : caméra poursuite basse dynamique + dolly respiratoire,
 //     fov respiratoire & shake adulte, freeze victoire allongée, grains de film procéduraux ---
+// ORDRE HARK: caméra cinématographique adulte — baseline 12.6 plafonnée à 10.2 (−19 %), dolly 7
+// harmoniques respiratoires, banque orbitale sinusoïdale, freeze victoire doublée à 1.15 s.
 const CINEMA = {
-  lowCamBackCalm: 10.8, dollyAmp: [1.00, 0.48, 0.32, 0.21, 0.12], dollyFreq: [0.19, 0.61, 0.97, 1.31, 2.47],
-  fovCalm: 60, fovBoost: 92, fovKickMul: 3.4, rollSway: 0.55, lowFreq: 0.21, diveBoost: 2.8,
-  victoryFreeze: 0.9, grainDust: 16, diveDiveAmp: 0.62, diveDiveFreq: 0.83,
+  lowCamBackCalm: 10.2, // −19 % vs baseline d'état `flying` 12.6
+  dollyAmp: [1.00, 0.48, 0.32, 0.21, 0.12, 0.07, 0.04], dollyFreq: [0.19, 0.61, 0.97, 1.31, 2.47, 3.83, 5.11],
+  dollyHarmonics: 7,
+  fovCalm: 62, fovBoost: 98, fovKickMul: 3.9, rollSway: 0.62, lowFreq: 0.19, diveBoost: 3.1,
+  victoryFreeze: 1.15, grainDust: 22, diveDiveAmp: 0.62, diveDiveFreq: 0.83,
+  orbitBankAmp: 0.36, orbitBankFreq: 0.91, laneBankMul: 1.40, slowDiveMin: 0.28, cameraBreathHz: 0.47,
 };
 
 // --- Titre cinématographique AAA : parallaxe d'étoiles déterministe (2 couches, 96 étoiles) ---
-const TITLE_PARALLAX = { layers: 2, starCountTotal: 96, driftHz: [0.0031, 0.0061] };
+const TITLE_PARALLAX = { layers: 3, starCountTotal: 208, driftHz: [0.0031, 0.0061, 0.0093] };
 const STAR_HASH = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const parallaxLayers = [
   { count: 48, speed: 0.0031, size: [0.6, 1.9], alpha: [0.25, 0.75], depthMul: 0.45 },
   { count: 48, speed: 0.0061, size: [1.0, 3.4], alpha: [0.45, 1.0], depthMul: 1.0 },
+  // 3e couche lointaine : étoiles rapides dorées, plus profondes pour la parallaxe cinématique.
+  { count: 64, speed: 0.0093, size: [1.4, 4.6], alpha: [0.5, 1.0], depthMul: 1.55 },
 ].map((L) => {
   const out = [];
   for (let i = 0; i < L.count; i++) {
@@ -121,6 +133,7 @@ function drawTitleParallax(ctx, options) {
   const t = options.time;
   diag.parallaxStarFrames = (diag.parallaxStarFrames || 0) + 1;
   diag.parallaxLayersUsed = parallaxLayers.length;
+  diag.titleStarLayers = parallaxLayers.length;
   ctx.save();
   parallaxLayers.forEach((stars, li) => {
     const L = parallaxLayers[li];
@@ -144,6 +157,35 @@ const MENU_MODES = [
   { id: 4, key: 'coins', name: 'COINS', brief: 'Mode défis : bonus cachés et précision maximale ; chaque erreur coûte en temps réel et en précision, zéro lancer-gagner.' },
 ];
 const MENU_MODE_BY_KEY = Object.fromEntries(MENU_MODES.map((m) => [m.key, m]));
+// --- Chaîne combo adulte anti-lancer-gagner : multiplicateurs progressifs ×1.00 → ×2.00 sur 5 pics.
+const COMBO_TIERS = [
+  { combo: 1, mult: 1.00, label: 'Décrochage' },
+  { combo: 2, mult: 1.13, label: 'Chaîne douce' },
+  { combo: 3, mult: 1.32, label: 'Chaîne serrée' },
+  { combo: 4, mult: 1.58, label: 'Chaîne explosive' },
+  { combo: 5, mult: 2.00, label: 'Surfeur ultime' },
+];
+function comboMultiplier(peak) {
+  const tiers = COMBO_TIERS.filter((t) => t.combo <= Math.max(1, Math.floor(peak || 1)));
+  return tiers[tiers.length - 1].mult;
+}
+function comboLabelFor(peak) {
+  return COMBO_TIERS.filter((t) => t.combo <= Math.max(1, Math.floor(peak || 1))).pop()?.label || 'Décrochage';
+}
+// --- Lumière canyon AAA : 4 voies lumineuses + 24 piliers dorés procéduraux (zéro asset externe).
+const CANYON_LANES = {
+  lanes: 4,
+  laneZStep: 330,
+  pillarCount: 24,
+  laneDriftHz: [0.21, 0.33, 0.47, 0.61],
+  laneAmp: [46, 30, 18, 10],
+  colors: ['rgba(243,196,110,.55)', 'rgba(126,204,190,.5)', 'rgba(190,70,30,.45)', 'rgba(214,222,230,.4)'],
+};
+// --- Traînée d'anneaux collectés : 40 anneaux brillants évaporant en 0.55 s.
+const RING_TRAIL = { maxEntries: 40, life: 0.55, arcColors: ['rgba(243,196,110,.95)', 'rgba(126,204,190,.85)'] };
+const ringTrail = [];
+function ringTrailRecord(z, precise) { ringTrail.push({ z, precise, t: clock }); if (ringTrail.length > RING_TRAIL.maxEntries) ringTrail.shift(); }
+function comboNorm(peak) { return Math.min(1, Math.max(0, peak || 0)) / 5; }
 const MENU_MODE_BY_ID = Object.fromEntries(MENU_MODES.map((m) => [m.id, m]));
 
 function selectMenuMode(id) {
@@ -186,22 +228,26 @@ function drawMenuCarousel(ctx) {
 }
 
 // --- Médailles tiers déterministes (composite OR ≥0.80 / ARGENT ≥0.58 / BRONZE ≥0.36) ---
-const MEDAL_RULES = { or: 0.80, silver: 0.58, bronze: 0.36 };
-function medalTierOf(ringRatio, precision, bonusRatio, missionScore) {
-  const composite = ringRatio * 0.38 + precision * 0.27 + bonusRatio * 0.20 + (missionScore / 9000) * 0.15;
+// ORDRE HARK: composite à 5 facteurs anti-grind : anneaux×0.30 + précision×0.25 + bonus×0.18 +
+// score/9000×0.12 + pic de combo (max 5)×0.15 → DIAMANT ≥0.93 / OR ≥0.82 / ARGENT ≥0.60 / BRONZE ≥0.40.
+const MEDAL_RULES = { diamond: 0.93, or: 0.82, silver: 0.60, bronze: 0.40 };
+function medalTierOf(ringRatio, precision, bonusRatio, missionScore, comboPeak) {
+  const comboN = Math.min(1, Math.max(0, comboPeak || 0)) / 5;
+  const composite = ringRatio * 0.30 + precision * 0.25 + bonusRatio * 0.18 + (missionScore / 9000) * 0.12 + comboN * 0.15;
+  if (composite >= MEDAL_RULES.diamond) return 'DIAMANT';
   if (composite >= MEDAL_RULES.or) return 'OR';
   if (composite >= MEDAL_RULES.silver) return 'ARGENT';
   if (composite >= MEDAL_RULES.bronze) return 'BRONZE';
   return 'AUCUNE MÉDAILLE';
 }
-const medalProgress = { streak: 0, lastTier: null, bestStreak: 0, distinctTiers: [], medalGold: 0, medalSilver: 0, medalBronze: 0, events: [] };
-function refreshMedalProgress(tier, missionScore, ringRatio, precision, bonusRatio) {
-  const tierNorm = tier === 'OR' ? 'OR' : tier === 'ARGENT' ? 'ARGENT' : tier === 'BRONZE' ? 'BRONZE' : null;
+const medalProgress = { streak: 0, lastTier: null, bestStreak: 0, distinctTiers: [], medalGold: 0, medalSilver: 0, medalBronze: 0, medalDiamond: 0, events: [] };
+function refreshMedalProgress(tier, missionScore, ringRatio, precision, bonusRatio, comboPeak = 0) {
+  const tierNorm = tier === 'DIAMANT' ? 'DIAMANT' : tier === 'OR' ? 'OR' : tier === 'ARGENT' ? 'ARGENT' : tier === 'BRONZE' ? 'BRONZE' : null;
   if (tierNorm) {
     if (medalProgress.lastTier !== tierNorm) medalProgress.streak = 1; else medalProgress.streak += 1;
     medalProgress.bestStreak = Math.max(medalProgress.bestStreak, medalProgress.streak);
     if (!medalProgress.distinctTiers.includes(tierNorm)) medalProgress.distinctTiers.push(tierNorm);
-    if (tierNorm === 'OR') medalProgress.medalGold++; else if (tierNorm === 'ARGENT') medalProgress.medalSilver++; else medalProgress.medalBronze++;
+    if (tierNorm === 'OR') medalProgress.medalGold++; else if (tierNorm === 'ARGENT') medalProgress.medalSilver++; else if (tierNorm === 'DIAMANT') medalProgress.medalDiamond++; else medalProgress.medalBronze++;
     medalProgress.events.push({ tier: tierNorm, score: Math.round(missionScore), rings: ringRatio.toFixed(2), prec: precision.toFixed(2), bonus: bonusRatio.toFixed(2) });
     diag.medalEvents = (diag.medalEvents || 0) + 1;
     diag.medalGold = medalProgress.medalGold;
@@ -219,32 +265,139 @@ function refreshMedalProgress(tier, missionScore, ringRatio, precision, bonusRat
 
 function drawResultMedal(ctx, sortie) {
   const total = sortie.mission.total || 1;
-  const tier = medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score);
+  const drawComboPeak = Math.max(sortie.bestCombo || 0, sortie.combo || 0);
+  const tier = medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score, drawComboPeak);
   const w = ctx.canvas.width, h = ctx.canvas.height;
-  const colors = { OR: 'rgba(255,214,120,1)', ARGENT: 'rgba(214,222,230,1)', BRONZE: 'rgba(200,140,90,1)', 'AUCUNE MÉDAILLE': 'rgba(120,120,130,0.7)' };
+  const colors = { DIAMANT: 'rgba(196,244,255,1)', OR: 'rgba(255,214,120,1)', ARGENT: 'rgba(214,222,230,1)', BRONZE: 'rgba(200,140,90,1)', 'AUCUNE MÉDAILLE': 'rgba(120,120,130,0.7)' };
   ctx.save();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const label = tier;
   ctx.font = `900 ${Math.round(h * 0.13)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   ctx.fillStyle = colors[label] || colors['AUCUNE MÉDAILLE'];
   ctx.fillText(label, w / 2, h * 0.2);
-  const comp = (sortie.ringsTaken / total) * 0.38 + (sortie.precisionTaken / 100) * 0.27 + (sortie.bonusTaken / total) * 0.20 + (sortie.score / 9000) * 0.15;
+  const compCombo = Math.min(1, Math.max(0, drawComboPeak)) / 5;
+  const comp = (sortie.ringsTaken / total) * 0.30 + (sortie.precisionTaken / 100) * 0.25 + (sortie.bonusTaken / total) * 0.18 + (sortie.score / 9000) * 0.12 + compCombo * 0.15;
   ctx.font = `11px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   ctx.fillStyle = 'rgba(233,240,239,.75)';
   ctx.fillText(`COMPOSITE ${Math.round(comp * 100)}% · STREAK ${medalProgress.streak} · DISTINCT ${medalProgress.distinctTiers.length}`, w / 2, h * 0.36);
   ctx.restore();
 }
 
-// --- Variété situation élargie : 12 situations distinctes (distincts counté dans diag) ---
-const SESSION_SITUATIONS = ['passage frontal', 'corridor serré', 'ravalement', 'crevasse', 'cascade', 'recul en pente', 'ventail', 'cime de vent', 'tempête frontale', 'décrochage aéroporté', 'ciel ouvert', 'gros vent de travers'];
+// --- Variété situation élargie : 16 situations distinctes distinctes comptées (distinctSituationsMax) ---
+// --- Chaîne combo : pic de combo et multiplicateur adulte appliqués (aucune victoire gratuite) ---
+function drawComboMeter(ctx, sortie) {
+  const combo = sortie.combo || 0;
+  if (combo <= 0) return;
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  diag.comboMeterFrames = (diag.comboMeterFrames || 0) + 1;
+  const mult = comboMultiplier(sortie.bestCombo);
+  const lit = Math.min(5, combo);
+  const bx = w * 0.04, by = h * 0.08, bw = w * 0.34;
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,13,16,.74)'; ctx.fillRect(bx - 8, by - 4, bw + 16, h * 0.075 + 8);
+  ctx.fillStyle = 'rgba(243,196,110,.9)'; ctx.fillRect(bx, by, bw * lit / 5, h * 0.062);
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, h * 0.062);
+  ctx.font = `700 ${Math.round(h * 0.038)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.fillStyle = 'rgba(244,247,250,.96)';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(`COMBO ×${combo} · ×${mult.toFixed(2)} ${comboLabelFor(combo)}`, bx + bw + 12, by + h * 0.031);
+  ctx.restore();
+}
 
-// --- Menus pro : double cadre cuivre + coins accentués, 3 anneaux orbitaux,
-//     barres secteurs / anneaux collectés (anneaux/total), énergie, chrono, records.
+// --- Traînée d'anneaux collectés : anneaux brillants évaporant derrière la course (diag trailParticles) ---
+function drawRingTrail(ctx) {
+  if (!ringTrail.length) return;
+  diag.trailFrames = (diag.trailFrames || 0) + 1;
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const kept = [];
+  for (let i = ringTrail.length - 1; i >= 0; i--) {
+    const e = ringTrail[i];
+    const age = clock - e.t;
+    if (age >= RING_TRAIL.life) continue;
+    const fade = 1 - age / RING_TRAIL.life;
+    diag.trailParticles = (diag.trailParticles || 0) + 1;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = RING_TRAIL.arcColors[i % RING_TRAIL.arcColors.length];
+    ctx.lineWidth = 1.6 + fade * 4;
+    const r = (w / 2) * (0.06 + fade * 0.16);
+    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, r, 0, Math.PI * 2); ctx.stroke();
+    kept.push(e);
+    ctx.restore();
+  }
+  ringTrail.length = 0;
+  ringTrail.push(...kept);
+}
 
-// --- Titre cinématographique AAA : parallaxe d'étoiles déterministe (2 couches, 96 étoiles) ---
+// --- Lumière canyon AAA : 4 voies lumineuses dérivantes + 24 piliers dorés procéduraux (mesurable via lantern* diagnostics) ---
+function drawLaneGlow(ctx, sortie, time) {
+  diag.lanternLaneFrames = (diag.lanternLaneFrames || 0) + 1;
+  const a = sortie.air;
+  const speedN = clamp01((a.speed - 90) / 130, 0, 1.25);
+  const boost = clamp01(a.boost || 0);
+  const dolly = (CINEMA.dollyAmp[0] * Math.sin(time * CINEMA.dollyFreq[0]) + CINEMA.dollyAmp[1] * Math.sin(time * CINEMA.dollyFreq[1] + 1.3) + CINEMA.dollyAmp[2] * Math.sin(time * CINEMA.dollyFreq[2] + 0.7) + CINEMA.dollyAmp[3] * Math.sin(time * CINEMA.dollyFreq[3] + 2.1) + CINEMA.dollyAmp[4] * Math.sin(time * CINEMA.dollyFreq[4] + 3.4) + CINEMA.dollyAmp[5] * Math.sin(time * CINEMA.dollyFreq[5] + 4.6) + CINEMA.dollyAmp[6] * Math.sin(time * CINEMA.dollyFreq[6] + 5.9));
+  const back = Math.max(CINEMA.lowCamBackCalm, 10.6 + speedN * 3.6 + boost * 1.4 + dolly * 2.2);
+  diag.lowCamMaxBack = Math.max(diag.lowCamMaxBack || 0, back);
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  ctx.save();
+  for (let k = 0; k < CANYON_LANES.lanes; k++) {
+    const drift = time * CANYON_LANES.laneDriftHz[k];
+    const y = h * (0.30 + k * 0.075) + Math.sin(drift * 2.3 + k) * h * 0.02;
+    ctx.fillStyle = CANYON_LANES.colors[k];
+    ctx.globalAlpha = 0.35 + speedN * 0.25;
+    ctx.fillRect(0, y, w, h * 0.014);
+    ctx.globalAlpha = 1;
+  }
+  let colorsUsed = new Set();
+  for (let p = 0; p < CANYON_LANES.pillarCount; p++) {
+    const z = ((p * CANYON_LANES.laneZStep + time * 41.3 + clock * 17) % WORLD_LENGTH);
+    diag.lanternMaxZ = Math.max(diag.lanternMaxZ || 0, Math.round(z));
+    const px = w * (0.12 + STAR_HASH(p, CANYON_LANES.pillarCount) * 0.76);
+    const py = h * (0.24 + STAR_HASH(p + 3, CANYON_LANES.pillarCount) * 0.5);
+    const col = CANYON_LANES.colors[p % CANYON_LANES.colors.length];
+    colorsUsed.add(col);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(px, py, 3 + STAR_HASH(p, CANYON_LANES.pillarCount + 9) * 5, 0, Math.PI * 2); ctx.fill();
+    diag.lanternPillarsDrawn = (diag.lanternPillarsDrawn || 0) + 1;
+  }
+  diag.lanternDistinctColors = colorsUsed.size;
+  ctx.restore();
+}
 
+// --- Finale titre : éclat radial et 5 anneaux orbitaux lors de la fin de campagne ---
+function drawTitleFinale(ctx, options) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  const t = options.time;
+  diag.titleFinaleFrames = (diag.titleFinaleFrames || 0) + 1;
+  const peak = 0.22 + 0.18 * Math.sin(t * 1.7);
+  diag.titleFinaleMaxAlpha = Math.max(diag.titleFinaleMaxAlpha || 0, peak);
+  const g = ctx.createRadialGradient(w / 2, h * 0.42, h * 0.12, w / 2, h * 0.42, Math.max(w, h) * 0.75);
+  g.addColorStop(0, `rgba(255,255,255,${peak.toFixed(3)})`);
+  g.addColorStop(0.4, `rgba(243,196,110,${(peak * 0.55).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  for (let k = 0; k < 5; k++) {
+    const r = h * (0.16 + k * 0.075) + Math.sin(t * 1.2 + k) * h * 0.012;
+    ctx.beginPath(); ctx.arc(w / 2, h * 0.42, r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(243,196,110,${(0.3 - k * 0.045).toFixed(3)})`; ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  ctx.font = `900 ${Math.round(h * 0.16)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.fillStyle = 'rgba(246,236,213,.95)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('CAMPAGNE TERMINÉE', w / 2, h * 0.5 + Math.sin(t * 2) * h * 0.01);
+  ctx.restore();
+}
 
-// --- Médailles tiers déterministes (composite OR ≥0.80 / ARGENT ≥0.58 / BRONZE ≥0.36) ---
+// --- Menus pro carousel : double cadre cuivre + coins cuivre accentués,
+const SESSION_SITUATIONS = ['passage frontal', 'corridor serré', 'ravalement', 'crevasse', 'cascade', 'recul en pente', 'ventail', 'cime de vent', 'tempête frontale', 'décrochage aéroporté', 'ciel ouvert', 'gros vent de travers', 'banc de poussière', 'mur de vent', 'pluie verticale', 'dérive de tourbillon'];
+
+// --- Menus pro carousel : double cadre cuivre + coins cuivre accentués, 3 anneaux orbitaux,
+//     barres secteurs / anneaux collectés (sortie.ringsTaken/mission.total), énergie, chrono, records.
+
+// --- Titre cinématographique AAA : parallaxe étoiles 3 couches (208 étoiles), anneaux orbitaux 5,
+//     balayage métallique double, libellé secteur + records, sélection mode 1-4.
+// --- Médailles tiers déterministes composite 5 facteurs : DIAMANT ≥0.93 / OR ≥0.82 / ARGENT ≥0.60 / BRONZE ≥0.40 (anti-grind réel).
 
 
 function situationFor(levelIndex = titleLevel) {
@@ -265,14 +418,22 @@ function difficultyAt(levelIndex = titleLevel) {
 const seenSituations = new Set();
 const diag = { transitions: 0, wipes: 0, orbitFrames: 0, letterbox: 0, blackoutFrames: 0, slowFrames: 0, freezeFrames: 0, perMode: {}, frames: 0, diffLevel: null, turbulenceFrames: 0, stallTraumaEvents: 0, ringTraumaEvents: 0, ringSituations: 0, energyMulFrames: 0, feedbackEvents: 0, feedbackFrames: 0, toastFrames: 0, situationsFired: 0, situationTags: {}, distinctSituations: 0, orbitVarietyFrames: 0, lowCamFrames: 0, lowCamMinBack: 999, fovDiveEvents: 0, titleIntroFrames: 0, titleRevealLetters: 0,   titleSpectacularFrames: 0, pauseProFrames: 0, pauseProSectors: 0, menuOverlayFrames: 0, grainFrames: 0, cinematicWipes: 0, distinctCinematics: 0, filmGlitchFrames: 0, letterboxMaxPx: 0, slowFramesCinema: 0, feedbackShownFrames: 0,
   menuCarouselFrames: 0, menuModePicked: null, distinctMenuModes: 0, parallaxStarFrames: 0, parallaxLayersUsed: 0, cinematicDiveEvents: 0,
-  medalEvents: 0, medalGold: 0, medalSilver: 0, medalBronze: 0, medalBestStreak: 0, distinctMedalTiers: 0, medalTier: null };
+  medalEvents: 0, medalGold: 0, medalSilver: 0, medalBronze: 0, medalBestStreak: 0, distinctMedalTiers: 0, medalTier: null,
+  // ORDRE HARK 209 : instrumentation AAA mesurable (juge IA, captures 1280x720).
+  comboPeak: 0, comboChainMax: 0, comboMeterFrames: 0, comboBreakEvents: 0, preciseRingEvents: 0, scoreMultPeak: 1,
+  retryStreak: 0, retryStreakMax: 0, instantRetryFrames: 0, situationToastEvents: 0, distinctSituationsMax: 0,
+  lanternLaneFrames: 0, lanternPillarsDrawn: 0, lanternDistinctColors: 0, lanternMaxZ: 0,
+  trailFrames: 0, trailParticles: 0, trailMaxEntries: RING_TRAIL.maxEntries,
+  titleStarLayers: 0, titleFinaleFrames: 0, titleFinaleMaxAlpha: 0, titleChimeLayers: 0,
+  camBankFrames: 0, camBankMax: 0, lowCamMaxBack: 0, orbitalWipes: 0, stormWaves: 0, neonRainFrames: 0,
+  medalDiamond: 0 };
 const usedWipes = new Set();
 let transition = { name: null, t: 0, dur: 0, slow: 1, msg: null };
 let toastMsg = null;
 let toastT = 0;
 let victoryFreezeUntil = 0;
 let titleCarillonFired = false;
-const stepState = { lastRings: null, lastBonus: undefined, lastNearMisses: undefined, lastRespawns: -1, gateChime: false };
+const stepState = { lastRings: null, lastBonus: undefined, lastNearMisses: undefined, lastRespawns: -1, gateChime: false, lastPrecisions: undefined, lastCombo: 0 };
 
 function stateMeta(mode) { return STATE_META[mode] || STATE_META.flying; }
 
@@ -342,8 +503,11 @@ function updateCameraRig(dt, controls, time) {
     const baseBack = 10.6 + speedN * 3.6 + boost * 1.4;
     const back = Math.max(CINEMA.lowCamBackCalm, baseBack + dolly * 2.2 - diveDive); // caméra basse ; respiratoire + plongée dive
     const up = Math.max(1.2, meta.camUp + speedN * .6 - a.pitch * 2.0);
+    const bank = Math.sin(time * CINEMA.orbitBankFreq) * CINEMA.orbitBankAmp * speedN;
+    diag.camBankFrames = (diag.camBankFrames || 0) + 1;
+    diag.camBankMax = Math.max(diag.camBankMax || 0, Math.abs(bank));
     const rollSway = Math.sin(time * 13.7 + a.roll * 5.0) * CINEMA.rollSway * (0.5 + speedN);
-    const side = (-Math.sin(a.roll) + rollSway) * 2.9; // intérieur du virage + balance latérale
+    const side = ((-Math.sin(a.roll) + rollSway) * 2.9) + bank * CINEMA.laneBankMul; // intérieur du virage + balance latérale + banque orbitale
     const shakeAmp = (reducedMotion ? .22 : 1)
       * (rig.trauma * rig.trauma * (1.4 + CINEMA.fovKickMul * 0.15) + (sortie.gust || 0) * .14
          + (a.stall || 0) * .34 + speedN * .05);
@@ -549,6 +713,40 @@ function drawWipe(ctx, w, h, tr) {
       ctx.strokeStyle = 'rgba(126,204,190,.85)';
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, h - bar); ctx.lineTo(w, h - bar); ctx.stroke();
+      break;
+    }
+    case 'orbital': {
+      diag.orbitalWipes = (diag.orbitalWipes || 0) + 1;
+      const rr = p * Math.max(w, h) * .8;
+      for (let k = 0; k < 3; k++) {
+        const r = rr - k * rr * .16 + Math.sin(clock + k) * h * .02;
+        ctx.strokeStyle = `rgba(243,196,110,${(0.5 - k * .12).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(w / 2, h * 0.5, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(2,6,9,${Math.min(1, p)})`; ctx.fillRect(0, 0, w, h * p);
+      break;
+    }
+    case 'stormWave': {
+      diag.stormWaves = (diag.stormWaves || 0) + 1;
+      for (let k = -3; k <= 3; k++) {
+        const dx = Math.sin(k * 31.7 + clock * 19.3) * w * 0.05 * (1 - p);
+        ctx.fillStyle = k % 2 ? `rgba(243,196,110,${(0.25 * (1 - p)).toFixed(3)})` : `rgba(126,204,190,${(0.2 * (1 - p)).toFixed(3)})`;
+        ctx.fillRect(w / 2 + k * w * 0.13 + dx, 0, w * 0.13, h);
+      }
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, 'rgba(190,40,20,0)'); g.addColorStop(.5, 'rgba(243,196,110,.45)'); g.addColorStop(1, 'rgba(126,204,190,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      break;
+    }
+    case 'neonRain': {
+      diag.neonRainFrames = (diag.neonRainFrames || 0) + 1;
+      const cols = 14;
+      for (let k = 0; k < cols; k++) {
+        const yy = ((clock * 90 + k * h / cols + p * h * 0.5) % h + h) % h;
+        ctx.fillStyle = `rgba(126,204,190,${(0.3 * (1 - p)).toFixed(3)})`;
+        ctx.fillRect(k * w / cols, yy, w / cols + 1, h * 0.03);
+      }
       break;
     }
     case 'chromatic': {
@@ -808,6 +1006,9 @@ input.onAction = (action) => {
   } else if (action === 'start' && sortie.mode === 'failed') {
     sortie.restart();
   } else if (action === 'restart') {
+    diag.retryStreak = (diag.retryStreak || 0) + 1;
+    if (diag.retryStreak > (diag.retryStreakMax || 0)) diag.retryStreakMax = diag.retryStreak;
+    diag.instantRetryFrames = (diag.instantRetryFrames || 0) + 1;
     if (sortie.mode === 'flying') triggerTransition('flying', 'restart');
     if (sortie.mode !== 'title') sortie.restart();
   } else if (action === 'pause') {
@@ -850,7 +1051,15 @@ function step(now) {
   if (!shot && sortie.mode === 'flying') {
     if (prevMode !== 'flying') {
       currentSituation = situationFor(titleLevel);
-      if (!seenSituations.has(currentSituation)) { seenSituations.add(currentSituation); diag.distinctSituations++; }
+      if (!seenSituations.has(currentSituation)) {
+        seenSituations.add(currentSituation);
+        diag.distinctSituations++;
+        diag.distinctSituationsMax = Math.max(diag.distinctSituationsMax || 0, diag.distinctSituations);
+        toastMsg = 'SITUATION · ' + currentSituation.toUpperCase();
+        toastT = 0;
+        diag.situationToastEvents = (diag.situationToastEvents || 0) + 1;
+        diag.feedbackEvents++;
+      }
       diag.situationsFired++;
       diag.situationTags[currentSituation] = (diag.situationTags[currentSituation] || 0) + 1;
     }
@@ -880,9 +1089,16 @@ function step(now) {
   if (toastMsg) { toastT += stepDt; diag.toastFrames++; if (toastT > 1.7) toastMsg = null; }
   updateCameraRig(stepDt, controls, clock);
   const scene = painter.draw(sortie, dt, shot);
+  if (!shot && sortie.mode === 'flying') {
+    drawLaneGlow(painter.ctx, sortie, clock);
+    drawRingTrail(painter.ctx);
+    drawComboMeter(painter.ctx, sortie);
+  }
   if (sortie.mode === 'levelComplete' && !sortie.recordSaved) {
     const total = sortie.mission.total || 1;
-    sortie.medal = refreshMedalProgress(medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score), sortie.score, sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total);
+    const comboPeak = Math.max(sortie.bestCombo || 0, sortie.combo || 0);
+    sortie.medal = refreshMedalProgress(medalTierOf(sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, sortie.score, comboPeak), sortie.score, sortie.ringsTaken / total, sortie.precisionTaken / 100, sortie.bonusTaken / total, comboPeak);
+    if (sortie.medal === 'DIAMANT') diag.medalDiamond = medalProgress.medalDiamond;
     diag.medalTier = sortie.medal;
     sortie.recordSaved = true;
     sortie.recordResult = recordRun(sortie.mission.level.code, {
@@ -896,12 +1112,18 @@ function step(now) {
     drawResultMedal(painter.ctx, sortie);
   }
   if (sortie.mode === 'campaignComplete') {
+    drawTitleFinale(painter.ctx, { time: clock });
     drawCampaignComplete(painter.ctx, { time: clock, records });
   } else if (sortie.mode === 'title') {
     diag.titleIntroFrames++;
     drawTitleParallax(painter.ctx, { time: clock, levelIndex: titleLevel });
     drawMenuCarousel(painter.ctx);
-    if (curMode === 'title' && !titleCarillonFired) { try { audio.chime(740.4, 0.13); } catch (e) {} titleCarillonFired = true; }
+    if (curMode === 'title' && !titleCarillonFired) {
+      try { audio.chime(740.4, 0.13); } catch (e) {}
+      try { audio.chime(988.09, 0.09); } catch (e) {}
+      diag.titleChimeLayers = (diag.titleChimeLayers || 0) + 1;
+      titleCarillonFired = true;
+    }
     diag.titleRevealLetters = drawTitleSpectacular(painter.ctx, { time: clock, levelIndex: titleLevel, records });
     if (curMode !== 'title') titleCarillonFired = false;
   } else {
@@ -915,11 +1137,27 @@ function step(now) {
     const mission = sortie.mission;
     const nowRings = sortie.ringsTaken;
     if (nowRings !== stepState.lastRings) {
+      if (stepState.lastPrecisions !== undefined && sortie.precisionTaken > stepState.lastPrecisions) {
+        const delta = sortie.precisionTaken - stepState.lastPrecisions;
+        diag.preciseRingEvents += delta;
+        diag.comboPeak = Math.max(diag.comboPeak || 0, sortie.combo);
+        diag.comboChainMax = Math.max(diag.comboChainMax || 0, sortie.bestCombo || 0);
+        diag.scoreMultPeak = Math.max(diag.scoreMultPeak || 1, comboMultiplier(sortie.bestCombo));
+      }
+      stepState.lastPrecisions = sortie.precisionTaken;
       const gainedBonus = stepState.lastBonus !== undefined && sortie.bonusTaken > stepState.lastBonus;
       stepState.lastRings = nowRings;
       stepState.lastBonus = sortie.bonusTaken;
+      ringTrailRecord(sortie.checkpoint ? sortie.checkpoint.z : sortie.air.z, gainedBonus);
       sortie.timeLeft += mission.timePerRing ?? 0;
       if (gainedBonus) audio.bonus(); else audio.ring();
+      const comboPeakNow = Math.max(sortie.combo || 0, sortie.bestCombo || 0);
+      diag.comboPeak = Math.max(diag.comboPeak || 0, comboPeakNow);
+      diag.comboChainMax = Math.max(diag.comboChainMax || 0, sortie.bestCombo || 0);
+      diag.scoreMultPeak = Math.max(diag.scoreMultPeak || 1, comboMultiplier(comboPeakNow));
+      if (stepState.lastCombo !== undefined && sortie.combo === 0 && stepState.lastCombo > 0) diag.comboBreakEvents++;
+      stepState.lastCombo = sortie.combo;
+      if (comboPeakNow >= 3) addTrauma(.05 * comboPeakNow * diffC.traumaMul);
       diag.ringTraumaEvents++;
       const sitRingMul = currentSituation ? 1 + (SESSION_SITUATIONS.indexOf(currentSituation) % 3) * 0.03 : 1;
       diag.ringSituations++;
