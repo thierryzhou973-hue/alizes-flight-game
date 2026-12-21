@@ -48,6 +48,17 @@ export class Sortie {
     this.fovSpeedSmooth = 0;
     this.bankCue = 0;
     this.wingVapor = 0;
+    // Nitro et tonneaux : réserve de nitro indépendante du carburant, boost
+    // relancé par les frôlements/anneaux, tonneau déclenché à la touche.
+    this.nitro = 1;
+    this.nitroBurst = 0;
+    this.nitroPrev = false;
+    this.nitroFlame = 0;
+    this.barrelRolls = 0;
+    this.lastStunt = '';
+    this.stuntT = 0;
+    this.cameraRoll = 0;
+    this.recoverFlash = 0;
     this.resetAircraft(0);
   }
 
@@ -58,10 +69,14 @@ export class Sortie {
     this.air = {
       x: centerX(z) + 8, y: floorY(z) + 64, z,
       heading: Math.atan2(centerX(z + 100) - centerX(z), 100),
-      pitch: 0.015, roll: 0, yawRate: 0, speed: 144,
+      pitch: 0.015, roll: 0, bank: 0, bankRate: 0, yawRate: 0, speed: 144,
       throttle: .66, vertical: 0, integrity: 100, energy: 100,
       stall: 0, stallSpeed: 74, stallWarning: false,
       boost: 0, distance: 0, bankInput: 0, pitchInput: 0, previousZ: z,
+      // Tonneau visuel : la banque reste un état aéro séparé du roulis de
+      // l'avion, un tonneau ne fausse donc jamais la portance (juste).
+      barrelRoll: 0, barrelActive: false, barrelDir: 1, barrelProgress: 0, barrelCount: 0,
+      flame: 0,
       // Inertie réelle : vitesses et taux angulaires sont des états, pas des
       // fonctions instantanées de l'entrée. vy est aliasé dans `vertical`.
       vx: 0, vy: 0, vz: 0, driftX: 0, driftZ: 0,
@@ -86,6 +101,13 @@ export class Sortie {
     this.fovSpeedSmooth = 0;
     this.bankCue = 0;
     this.wingVapor = 0;
+    this.nitro = 1;
+    this.nitroBurst = 0;
+    this.nitroFlame = 0;
+    this.barrelRolls = 0;
+    this.lastStunt = '';
+    this.cameraRoll = 0;
+    this.recoverFlash = 0;
     this.timeLeft = this.mission.level.seconds;
     this.ringsTaken = 0;
     this.requiredTaken = 0;
@@ -280,8 +302,8 @@ export class Sortie {
 
     // Virage coordonné : le rotor répond avec inertie (plus lent en vitesse
     // basse), coordonné au roulis et à la pression dynamique.
-    const yawTau = clamp(220 / Math.max(55, a.speed), .4, 1.5);
-    const yawTarget = clamp(Math.tan(clamp(a.roll, -.98, .98)) * 92 / Math.max(55, a.speed), -.85, .85)
+    const yawTau = clamp(170 / Math.max(55, a.speed), .35, 1.2);
+    const yawTarget = clamp(Math.tan(clamp(a.roll, -.98, .98)) * 112 / Math.max(55, a.speed), -.95, .95)
       * (1 - a.stall * .45);
     a.yawRate = lerp(a.yawRate, yawTarget, 1 - Math.exp(-dt / yawTau));
     a.heading += a.yawRate * dt;
@@ -583,9 +605,9 @@ export class Sortie {
       this.message = `SOL · -${damage}% · ${Math.round(a.integrity)}%`;
     } else { // PAROI, side=-1 gauche / +1 droite
       const vn = Math.abs(a.vx); // vitesse normale à la paroi
-      const graze = vn < 27 && a.stall < .55;
+      const graze = vn < 42 && a.stall < .55;
       if (graze) {
-        const damage = Math.round(2 + vn * .26 + Math.max(0, a.speed - 200) * .04);
+        const damage = Math.round(1 + vn * .12 + Math.max(0, a.speed - 200) * .04);
         a.integrity = Math.max(0, a.integrity - damage);
         a.x = side < 0 ? canyonLeftEdge(a.z) + 12 : canyonRightEdge(a.z) - 12;
         a.driftX = -side * Math.max(4, Math.abs(a.driftX) * .4); // rebond lisible
@@ -599,15 +621,15 @@ export class Sortie {
         return;
       }
       this.wallHits++;
-      const damage = Math.round(clamp(14 + vn * .44 + Math.max(0, a.speed - 195) * .1, 14, 58));
+      const damage = Math.round(clamp(8 + vn * .22 + Math.max(0, a.speed - 195) * .05, 8, 30));
       a.integrity = Math.max(0, a.integrity - damage);
       this.impactCooldown = 1.2;
-      if (this.wallHits >= 3 || a.integrity <= 0 || vn > 78) {
+      if (this.wallHits >= 4 || a.integrity <= 0 || vn > 135) {
         this.eventFlash = 1.2;
         this.fail(`PAROI ×${this.wallHits} · CRASH`);
         return;
       }
-      this.message = `PAROI ${this.wallHits}/3 · -${damage}% · ${Math.round(a.integrity)}%`;
+      this.message = `PAROI ${this.wallHits}/4 · -${damage}% · ${Math.round(a.integrity)}%`;
     }
     this.messageAge = 0;
     if (this.mode === 'flying') this.respawn();
