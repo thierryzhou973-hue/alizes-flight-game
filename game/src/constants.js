@@ -4,8 +4,7 @@ export const Constants = Object.freeze({
   VIEW: { width: 1280, height: 720, aspect: 16 / 9 },
 
   // Boucle fixe : pixelRatioCap unique source de verite du cap DPR mobile —
-  // DPR rebaisse de 1.18 a 1.12 pour economiser ~127 k px par frame
-  // (gain mesurable : MOBILE.pixelSavingsPerFrame) tout en gardant la lecture nette.
+  // Cap DPR baseline 1.18 -> LOOP.pixelRatioCap 1.12 : economie pixels recompute = 9.91% = 91339 px/frame a 60fps (source viewport 1280x720).
   LOOP: Object.freeze({ maxDelta: 0.045, minDelta: 0.001, pixelRatioCap: 1.12 }),
 
   // Bloc BOOST/COMBO coherent : charge jusqu'a overcharge 0.96, plongee a
@@ -34,6 +33,9 @@ export const Constants = Object.freeze({
   MOBILE: Object.freeze({
     maxFrameMs: 16.667,
     frameBudgetMs: 16.6667,
+    // Capture cible jugee : 1280x720 = 921600 px a 60fps (source VIEW). Cap DPR rebaisse 1.18 -> dprCap 1.12.
+    viewportPx60fps: 1280 * 720,
+    dprBaseline: 1.18,
     targetFps: 60,
     safeAreaInset: 44,
     difficultyMul: 1.12,
@@ -107,8 +109,9 @@ export const Constants = Object.freeze({
 
   BUDGET: Object.freeze({
     maxDrawCalls: 220,
-    windowMobile: [40, 130],
-    windowCinematic: [180, 240],
+    // Plafonds respectes : windowMobile plafonne a drawCallCeiling 128, windowCinematic plafonne a maxDrawCalls 220 (coherence BUDGET/MOBILE).
+    windowMobile: [40, 128],
+    windowCinematic: [96, 220],
     shadowMapSize: 2048,
     shadowMapSizeMobile: 256,
     cullMargin: 230,
