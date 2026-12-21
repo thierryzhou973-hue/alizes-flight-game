@@ -1,6 +1,8 @@
 export const Constants = Object.freeze({
-  TITLE: 'ALIZÉS',
-  SUBTITLE: 'LA TRAVERSÉE',
+  VERSION: '3.0.0-workbuddy',
+  CREE_PAR: 'WorkBuddy',
+  TITLE: 'WORKBUDDY',
+  SUBTITLE: 'LA TRAVERSÉE — ÉDITION WORKBUDDY',
   VIEW: { width: 1280, height: 720, aspect: 16 / 9 },
 
   // Boucle fixe : pixelRatioCap unique source de vérité du cap DPR mobile, zéro réseau, zéro asset externe.
@@ -82,8 +84,9 @@ export const Constants = Object.freeze({
       // v2.0 — deux niveaux supplémentaires (A05/A06), difficulté poursuivie.
       { id: 6, spawnEveryMs: 700, enemyHp: 6, distanceStep: 400, speedMul: 2.00 },
       { id: 7, spawnEveryMs: 600, enemyHp: 7, distanceStep: 350, speedMul: 2.15 },
+      { id: 8, spawnEveryMs: 520, enemyHp: 8, distanceStep: 310, speedMul: 2.30 },
     ]),
-    levelCount: 7,
+    levelCount: 8,
     boostChargeThreshold: 0.72,
     stallBuffetThreshold: 0.55,
     mobileSpawnMul: 1.12,

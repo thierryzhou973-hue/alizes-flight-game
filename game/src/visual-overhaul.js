@@ -466,13 +466,13 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     own.clear();
     undo.length = additions.length = gates.length = trails.length = mistBanks.length = 0;
   }
-  // v2.0 — ray-marching cinématique optionnel (?cinematic=1). Désactivé par
-  // défaut : le rendu validé reste inchangé. Gardé derrière try/catch — un
-  // shader refusé par un GPU ne doit jamais casser le jeu.
+  // v3.0 — ray-marching cinématique actif par défaut. `?cinematic=0` pour
+  // désactiver. Gardé derrière try/catch — un shader refusé par un GPU ne
+  // doit jamais casser le jeu.
   let cinematic = null;
   try {
     if (typeof location !== 'undefined' &&
-        new URLSearchParams(location.search).get('cinematic') === '1') {
+        new URLSearchParams(location.search).get('cinematic') !== '0') {
       cinematic = installeCinematic({
         THREE: T, scene, renderer, resolution, time, sunDir: sunDirVec,
       });

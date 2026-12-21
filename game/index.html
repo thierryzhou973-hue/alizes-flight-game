@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#050e13">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="ALIZÉS — La Traversée. Course aérienne libre, dure et précise, dans les canyons de cuivre : vent, anneaux, crash. Quatre secteurs, aucune seconde chance.">
-  <meta name="author" content="ALIZÉS">
+  <meta name="description" content="WORKBUDDY — La Traversée. Course aérienne libre, dure et précise, dans les canyons de cuivre : vent, anneaux, crash. Huit secteurs, aucune seconde chance.">
+  <meta name="author" content="WORKBUDDY">
   <meta name="referrer" content="no-referrer">
   <meta name="format-detection" content="telephone=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="ALIZÉS">
+  <meta name="apple-mobile-web-app-title" content="WORKBUDDY">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
-  <meta property="og:title" content="ALIZÉS — La Traversée">
+  <meta property="og:title" content="WORKBUDDY — La Traversée">
   <meta property="og:description" content="Vole bas. Le sel marque les erreurs. Course aérienne dans les canyons de cuivre.">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="ALIZÉS — La Traversée">
+  <meta name="twitter:title" content="WORKBUDDY — La Traversée">
   <meta name="twitter:description" content="Vole bas. Le sel marque les erreurs.">
   <!-- Hors ligne par construction : aucune origine externe, aucun connect. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -37,7 +37,7 @@
   <link rel="modulepreload" href="./src/input.js">
   <link rel="modulepreload" href="./src/audio.js">
   <link rel="modulepreload" href="./src/records.js">
-  <title>ALIZÉS — La Traversée</title>
+  <title>WORKBUDDY — La Traversée</title>
   <style>
     :root{
       color-scheme:dark;
@@ -166,10 +166,10 @@
 <body>
   <main id="frame">
     <canvas id="view" width="1280" height="720" tabindex="0"
-      aria-label="ALIZÉS, course aérienne dans les canyons de cuivre. Entrée pour décoller, flèches ou glisser pour piloter."></canvas>
+      aria-label="WORKBUDDY, course aérienne dans les canyons de cuivre. Entrée pour décoller, flèches ou glisser pour piloter."></canvas>
     <div id="cine" aria-hidden="true">
       <div class="bar top"></div><div class="bar bot"></div>
-      <div class="credit l"><b>ALIZÉS</b><i>—</i>La Traversée</div>
+      <div class="credit l"><b>WORKBUDDY</b><i>—</i>La Traversée</div>
       <div class="credit r">04 Secteurs<i>·</i>Vent<i>·</i>Anneaux<i>·</i>Crash</div>
       <div id="tagline">« Vole bas. Le sel marque les erreurs. »</div>
     </div>
@@ -179,13 +179,13 @@
   <div id="loader" role="status" aria-live="polite">
     <div>
       <div class="ring" aria-hidden="true"></div>
-      <h1>ALIZÉS</h1>
+      <h1>WORKBUDDY</h1>
       <p class="sub">La Traversée</p>
       <div id="track"><div id="fill"></div></div>
       <p id="status">Préparation du vol</p>
     </div>
   </div>
-  <noscript>JavaScript est nécessaire pour piloter ALIZÉS.</noscript>
+  <noscript>JavaScript est nécessaire pour piloter WORKBUDDY.</noscript>
   <script>
     // Coquille titre/chargement uniquement : aucun état de jeu, aucun réseau.
     (function () {

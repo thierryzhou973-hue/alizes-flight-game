@@ -3,9 +3,9 @@
 
 export const TAU = Math.PI * 2;
 // v2.0 — deux secteurs supplementaires (A05/A06) : le monde passe de 15 500 a
-// 22 300 unites. Tout le rendu (murs, sol, anneaux) derive de WORLD_LENGTH et
+// 29 100 unites. Tout le rendu (murs, sol, anneaux) derive de WORLD_LENGTH et
 // SECTORS.length : aucun autre changement de geometrie necessaire.
-export const WORLD_LENGTH = 22300;
+export const WORLD_LENGTH = 29100;
 export const COURSE_STEP = 25;
 export const HALF_VIEW = Math.PI / 3;
 
@@ -95,10 +95,26 @@ export const SECTORS = [
   {
     name: 'LE DERNIER FEU',
     subtitle: 'Plus de vent, plus de silence. Le feu te juge.',
-    start: 18900, end: WORLD_LENGTH, rings: 14, radius: 64,
+    start: 18900, end: 22500, rings: 14, radius: 64,
     sky: '#0a0614', haze: '#6a4a7a', sun: '#e0d0ff',
     left: ['#241428', '#3a2240', '#523058'], right: ['#1c1020', '#2f1b36', '#45284c'],
     floor: ['#4a3438', '#3c2a30', '#302128'], seed: 404, wind: 23, mist: .88, pinch: .56, pillars: .88,
+  },
+  {
+    name: 'GIVRE ÉLECTRIQUE',
+    subtitle: 'Le ciel devient verre. Le vent porte des éclairs.',
+    start: 22500, end: 25800, rings: 15, radius: 58,
+    sky: '#06121f', haze: '#5f8fa8', sun: '#bfeaff',
+    left: ['#1c2c3a', '#2c4657', '#3f6172'], right: ['#162430', '#243a48', '#35505f'],
+    floor: ['#6a8a96', '#53707c', '#405862'], seed: 512, wind: 25, mist: .82, pinch: .60, pillars: .82,
+  },
+  {
+    name: 'LE CŒUR DU SOLEIL',
+    subtitle: 'Dernier feu, dernière lumière. Tout se joue ici.',
+    start: 25800, end: WORLD_LENGTH, rings: 16, radius: 52,
+    sky: '#120614', haze: '#a06a5a', sun: '#fff0c0',
+    left: ['#30162a', '#4a2536', '#683a44'], right: ['#26101f', '#3a1e2c', '#542e38'],
+    floor: ['#5a3a30', '#482e28', '#382420'], seed: 640, wind: 28, mist: .90, pinch: .64, pillars: .90,
   },
 ];
 

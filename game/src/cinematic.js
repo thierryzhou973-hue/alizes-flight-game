@@ -1,16 +1,16 @@
-// ALIZÉS v2.0 — Cinematic Ray March (optionnel, opt-in).
+// WorkBuddy v3.0 — Cinematic Ray March (actif par défaut, opt-out).
 //
 // HONNÊTETÉ : ceci n'est PAS du ray tracing matériel. WebGL n'en dispose pas.
 // C'est un ray-marching ÉCRAN dans un shader de plein écran : on échantillonne
 // le long du rayon de chaque pixel pour accumuler brume volumétrique et
 // god-rays du soleil. C'est la même famille que le fog déjà présent, mais
-// avec 24 pas au lieu de 8 et une phase d'anisotropie (Mie) — plus riche.
+// avec 32 pas au lieu de 8 et une phase d'anisotropie (Mie) — plus riche.
 //
-// Activé seulement par `?cinematic=1` (ou ECONO_ALIZES_CINEMATIC). Désactivé
-// par défaut : aucun risque de casser le rendu validé. Fournit un selftest
+// Actif par défaut ; `?cinematic=0` pour désactiver (ou ECONO_ALIZES_CINEMATIC=0).
+// Gardé derrière try/catch : un shader refusé par un GPU ne casse jamais le jeu. Fournit un selftest
 // pur (sans WebGL) qui vérifie les constantes et la garde-fou.
 
-export const PAS = 24;              // pas de ray-march (vs 8 dans visual-overhaul)
+export const PAS = 32;              // pas de ray-march (vs 8 dans visual-overhaul)
 export const ANISOTROPIE = 0.72;    // g de la phase de Henyey-Greenstein
 export const DISTANCE_MAX = 960;    // portée du rayon en unités monde
 
@@ -79,7 +79,7 @@ void main(){
 `;
 
 export function selftest() {
-  const ok = PAS === 24 && ANISOTROPIE > 0 && ANISOTROPIE < 1 &&
+  const ok = PAS >= 24 && ANISOTROPIE > 0 && ANISOTROPIE < 1 &&
     DISTANCE_MAX > 0 && phaseHG(1) > phaseHG(0) &&
     attenuation(0) === 1 && attenuation(1000) < attenuation(100) &&
     referenceAccumulee(1, 960) > 0 && Number.isFinite(referenceAccumulee(0, 960));

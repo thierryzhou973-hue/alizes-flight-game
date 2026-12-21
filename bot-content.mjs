@@ -20,7 +20,7 @@ const chain = LEVELS.map((_, i) => nextLevel(i));
 const chainOk = chain.slice(0, -1).every((v, i) => v === i + 1) && chain.at(-1) === -1;
 const course = makeCoursePoints();
 const result = {
-  type: 'alizes_content_audit_v2',
+  type: 'alizes_content_audit_v3_workbuddy',
   sectors: SECTORS.length,
   worldLength: WORLD_LENGTH,
   levels: LEVELS.length,
@@ -32,7 +32,7 @@ const result = {
   missionFinite: allFinite,
   levelChainOk: chainOk,
   missions,
-  ok: audit.ok && allFinite && chainOk && LEVELS.length === 6 && SECTORS.length === 6,
+  ok: audit.ok && allFinite && chainOk && LEVELS.length === 8 && SECTORS.length === 8,
 };
 console.log(JSON.stringify(result, null, 2));
 if (!result.ok) process.exitCode = 1;

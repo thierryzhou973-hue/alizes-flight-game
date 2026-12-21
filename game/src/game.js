@@ -411,7 +411,7 @@ function drawFeedback(ctx, msg, fade) {
   ctx.restore();
 }
 
-// --- Titre spectaculaire : gros ALIZÉS en caractères lettre-à-lettre stagiés, révélation
+// --- Titre spectaculaire : gros WORKBUDDY en caractères lettre-à-lettre stagiés, révélation
 //     continue de LA TRAVERSÉE (~11 lettres), flash radial d'ouverture, 3 anneaux orbitaux
 //     cuivrés en rotation, balayage horizontal métallique, libellé secteur + records.
 function drawTitleSpectacular(ctx, options) {
@@ -436,8 +436,8 @@ function drawTitleSpectacular(ctx, options) {
     ctx.stroke();
   }
   ctx.restore();
-  // gros titre ALIZÉS lettre à lettre stagié (0.085 s par lettre)
-  const titleText = 'ALIZÉS';
+  // gros titre WORKBUDDY lettre à lettre stagié (0.085 s par lettre)
+  const titleText = 'WORKBUDDY';
   const chars = [...titleText];
   const bigSize = Math.round(h * 0.145);
   ctx.save();

@@ -1,0 +1,28 @@
+{
+  "product": "WORKBUDDY — La Traversée",
+  "version": "3.0.0",
+  "created_by": "WorkBuddy",
+  "label": "Créée par WorkBuddy",
+  "base": "ALIZÉS v2.0",
+  "date": "2026-12-21",
+  "content": {
+    "sectors": 8,
+    "levels": 8,
+    "rings": 105,
+    "doors": 25,
+    "bonuses": 21,
+    "world_length": 29100
+  },
+  "rendering": {
+    "technique": "ray-marching écran (god-rays volumétriques)",
+    "steps": 32,
+    "default_on": true,
+    "opt_out": "?cinematic=0",
+    "honesty": "PAS du ray tracing matériel — WebGL n'en dispose pas"
+  },
+  "agent_check": {
+    "field": "created_by",
+    "expected": "WorkBuddy",
+    "note": "Ton agent peut vérifier ce fichier toutes les 10 minutes pour confirmer la version."
+  }
+}

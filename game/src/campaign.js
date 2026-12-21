@@ -57,6 +57,17 @@ const PATTERNS = [
    [.70, 40, 'R'], [-.76, 56, 'R'], [.80, 70, 'B'], [-.68, 28, 'D'],
    [.74, 50, 'R'], [-.78, 66, 'R'], [.76, 32, 'B'], [-.70, 46, 'D'],
    [.66, 60, 'R'], [-.74, 38, 'D'], [.58, 54, 'R']],
+  // A07 givre électrique: alternance glacée, cinq portes, bonus suspendus.
+  [[.72, 58, 'R'], [-.76, 40, 'R'], [.80, 26, 'B'], [-.70, 72, 'D'],
+   [.74, 46, 'R'], [-.78, 62, 'R'], [.82, 34, 'B'], [-.72, 30, 'D'],
+   [.76, 54, 'R'], [-.80, 68, 'R'], [.78, 38, 'B'], [-.74, 50, 'D'],
+   [.70, 64, 'R'], [-.76, 36, 'D'], [.66, 58, 'R'], [-.72, 44, 'D']],
+  // A08 coeur du soleil: finale extrême, cinq portes, trois bonus au fil.
+  [[.80, 64, 'R'], [-.84, 38, 'R'], [.86, 28, 'B'], [-.78, 76, 'D'],
+   [.82, 48, 'R'], [-.86, 62, 'R'], [.88, 72, 'B'], [-.80, 34, 'D'],
+   [.84, 56, 'R'], [-.88, 70, 'R'], [.86, 40, 'B'], [-.82, 52, 'D'],
+   [.78, 66, 'R'], [-.86, 42, 'R'], [.84, 58, 'D'], [-.80, 48, 'R'],
+   [.74, 62, 'D']],
 ];
 
 // Signatures visuelles distinctes par niveau : couleur propre pour anneaux requis,
@@ -70,6 +81,8 @@ export const LEVEL_SIGNETS = [
   { code: 'A04', ring: '#c99bff', bonus: '#ff4dd2', door: '#ffd6ff', tag: '#f1d9ff', lampScale: 2.20 }, // lame du soleil nocturne
   { code: 'A05', ring: '#ffd98a', bonus: '#ff8a5c', door: '#ffe0a8', tag: '#fff0d0', lampScale: 2.55 }, // cathédrale d'or
   { code: 'A06', ring: '#dcc6ff', bonus: '#ff7ae0', door: '#eadcff', tag: '#f6ecff', lampScale: 2.90 }, // dernier feu
+  { code: 'A07', ring: '#bfeaff', bonus: '#5fd0ff', door: '#e0f6ff', tag: '#eaf9ff', lampScale: 3.20 }, // givre électrique
+  { code: 'A08', ring: '#fff0c0', bonus: '#ff4a2a', door: '#ffd070', tag: '#fff8e8', lampScale: 3.50 }, // coeur du soleil
 ];
 
 // Spectacle requis : grossissement qui monte avec la difficulté du niveau pour que
@@ -83,6 +96,8 @@ export const SPECTACLES = [
   { big: 1.66, mid: 1.42, beacon: 0.95, bigHalo: 2.00, lamp: 2.20 }, // A04 spirale serrée
   { big: 1.82, mid: 1.55, beacon: 0.80, bigHalo: 2.20, lamp: 2.55 }, // A05 cathédrale d'or
   { big: 2.00, mid: 1.70, beacon: 0.65, bigHalo: 2.40, lamp: 2.90 }, // A06 dernier feu
+  { big: 2.15, mid: 1.85, beacon: 0.52, bigHalo: 2.60, lamp: 3.20 }, // A07 givre électrique
+  { big: 2.30, mid: 2.00, beacon: 0.42, bigHalo: 2.80, lamp: 3.50 }, // A08 coeur du soleil
 ];
 
 export function sigFor(code) {
@@ -136,6 +151,20 @@ export const LEVELS = [
     target: 12, bonus: 3, seconds: 44, par: 36, wind: 1.48, gust: 3.6, difficulty: 1.35,
     speed: 1.32, passive: 8, ringRadius: [18, 12], bonusRadius: 9, gateRadius: 24,
     closing: { period: 2.2, minScale: 0.22 }, fuel: 60, fuelDrain: 4.0, timePerRing: 0.7,
+  },
+  {
+    id: 7, code: 'A07', name: 'LE GIVRE ÉLECTRIQUE', sector: 6, pattern: 'givre',
+    brief: 'Le ciel devient verre. Cinq portes, bonus suspendus, vent de glace. Reste sur la corde.',
+    target: 13, bonus: 3, seconds: 40, par: 32, wind: 1.68, gust: 4.1, difficulty: 1.55,
+    speed: 1.38, passive: 7, ringRadius: [16, 11], bonusRadius: 9, gateRadius: 21,
+    closing: { period: 1.9, minScale: 0.19 }, fuel: 54, fuelDrain: 4.4, timePerRing: 0.6,
+  },
+  {
+    id: 8, code: 'A08', name: 'LE CŒUR DU SOLEIL', sector: 7, pattern: 'coeur',
+    brief: 'Le finale. Cinq portes, trois bonus, vent maximal. Une seule ligne mène au cœur.',
+    target: 14, bonus: 3, seconds: 42, par: 34, wind: 1.88, gust: 4.6, difficulty: 1.72,
+    speed: 1.44, passive: 6, ringRadius: [14, 10], bonusRadius: 9, gateRadius: 19,
+    closing: { period: 1.6, minScale: 0.16 }, fuel: 48, fuelDrain: 4.8, timePerRing: 0.5,
   },
 ];
 
