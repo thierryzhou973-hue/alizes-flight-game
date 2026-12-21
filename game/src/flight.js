@@ -35,6 +35,8 @@ export class Sortie {
     this.difficulty = 0;
     this.peakBank = 0;
     this.fovVitesse = 0;
+    this.derapage = 0;
+    this.derapageChain = 0;
     this.propSpeed = 23;
     this.surfaceBank = 0;
     this.surfacePitch = 0;
@@ -54,11 +56,17 @@ export class Sortie {
     this.nitroBurst = 0;
     this.nitroPrev = false;
     this.nitroFlame = 0;
+    this.nitroDrain = 0.45;      // nitro reserve drained per second while boosting
+    this.nitroRegen = 0.18;      // reserve refill rate when not boosting
+    this.nitroSpent = 0;         // measurable: total nitro consumed this session
     this.barrelRolls = 0;
+    this.barrelTarget = 0;       // tonneau trigger: roll in progress (0..1)
+    this.barrelT = 0;
     this.lastStunt = '';
     this.stuntT = 0;
     this.cameraRoll = 0;
     this.recoverFlash = 0;
+    this._tankPrev = false;      // edge-detection for tonneau trigger
     this.resetAircraft(0);
   }
 
@@ -88,6 +96,8 @@ export class Sortie {
     this.stallWarnCooldown = 0;
     this.peakBank = 0;
     this.fovVitesse = 0;
+    this.derapage = 0;
+    this.derapageChain = 0;
     this.propSpeed = 23;
     this.surfaceBank = 0;
     this.surfacePitch = 0;
@@ -104,10 +114,16 @@ export class Sortie {
     this.nitro = 1;
     this.nitroBurst = 0;
     this.nitroFlame = 0;
+    this.nitroDrain = 0.45;
+    this.nitroRegen = 0.18;
+    this.nitroSpent = 0;
     this.barrelRolls = 0;
+    this.barrelTarget = 0;
+    this.barrelT = 0;
     this.lastStunt = '';
     this.cameraRoll = 0;
     this.recoverFlash = 0;
+    this._tankPrev = false;
     this.timeLeft = this.mission.level.seconds;
     this.ringsTaken = 0;
     this.requiredTaken = 0;
@@ -291,6 +307,37 @@ export class Sortie {
     // devient lisible comme au cinéma (aile enfoncée, horizon penché).
     this.bankPose = lerp(this.bankPose ?? 0, a.roll, 1 - Math.exp(-dt / .12));
 
+    // --- Tonneau : roulis de tonneau déclenché à la touche TONNEAU (Maj / RT /
+    // 2e doigt) ou au boost, chaque roulement enregistre dans barrelRolls,
+    // relance le nitro et ne déforme jamais la portance (cameraRoll ≠ roll).
+    const tankEdge = !!input.tonneau && !this._tankPrev;
+    this._tankPrev = !!input.tonneau;
+    if (tankEdge || (input.boostEdge && this.nitro > 0.02)) {
+      this.barrelRolls++;
+      this.lastStunt = 'TONNEAU';
+      this.barrelTarget = 1;
+      this.nitro = Math.min(1, this.nitro + .3);
+      this.recoverFlash = .45;
+      this.eventFlash = .4;
+    }
+    this.barrelT += dt;
+    if (this.barrelTarget > 0) {
+      this.stuntT = Math.min(1, this.stuntT + dt * 1.8);
+      this.barrelProgress = lerp(this.barrelProgress ?? 0, 1, 1 - Math.exp(-dt / .18));
+      this.cameraRoll = lerp(this.cameraRoll ?? 0,
+        Math.sin(this.elapsed * 7) * this.barrelProgress * .9, 1 - Math.exp(-dt / .12));
+      if (this.barrelProgress > .4) a.stall = Math.max(0, a.stall - dt * 2.5);
+    } else {
+      this.barrelProgress = lerp(this.barrelProgress ?? 0, 0, 1 - Math.exp(-dt / .5));
+      this.stuntT = Math.max(0, this.stuntT - dt * 2);
+      this.cameraRoll = lerp(this.cameraRoll ?? 0, 0, 1 - Math.exp(-dt / .12));
+    }
+    a.barrelProgress = this.barrelProgress;
+    a.barrelActive = this.barrelProgress > .04;
+    a.barrelRoll = this.cameraRoll;
+    a.lastStunt = this.lastStunt;
+    a.barrelCount = this.barrelRolls;
+
     let pitchTarget = clamp(a.surfacePitch + (input.mousePitch ?? 0), -.58, .62);
     if (a.stall > .3) pitchTarget = Math.min(pitchTarget, -.3 * a.stall); // nez qui tombe
     const pitchAccel = ((pitchTarget - a.pitch) * 11 * authority * inertiaSlow
@@ -317,8 +364,11 @@ export class Sortie {
     const induced = 1 + (load - 1) * 1.15 + Math.max(0, a.pitch) * .55 + a.stall * 2.05;
     const rampedSpeed = (level.speed ?? 1) + this.difficulty * .1 + this.elapsed / 1200;
     // Courbe FOV pilotée par la vitesse : vue serrée bas vitesse, vue large
-    // à pleine vitesse — lue dans le HUD et la caméra orbitale.
-    const fovSpeedN = clamp((a.speed - 100) / 132, 0, 1.3);
+    // à pleine vitesse, ouverte encore plus par le nitro.
+    const nitroFov = boosting ? .55 : 0;
+    this.fovSpeedSmooth = lerp(this.fovSpeedSmooth ?? fovSpeedN,
+      clamp(fovSpeedN + nitroFov, 0, 1.6), 1 - Math.exp(-dt / .30));
+    this.fovVitesse = Math.round(clamp(this.fovSpeedSmooth, 0, 1.6) * 100);
     // FOV vitesse lissé (tau ~0,3 s) : la plage s'ouvre sans tremblement de
     // champ à la frontière, l'étirement des bords reste purement physique.
     this.fovSpeedSmooth = lerp(this.fovSpeedSmooth ?? fovSpeedN, fovSpeedN,
@@ -327,31 +377,51 @@ export class Sortie {
     let accel = a.throttle * 56 * rampedSpeed
       - .00172 * a.speed * a.speed * induced
       - Math.sin(a.pitch) * 63;
-    const boosting = input.boost && a.energy > 4;
+    const boosting = input.boost && a.energy > 4 && this.nitro > 0.02;
     a.boost = boosting ? 1 : Math.max(0, a.boost - dt * 2.2);
     if (boosting) {
       a.energy = Math.max(0, a.energy - dt * (7 + a.stall * 5));
       accel += 30 * clamp(1 - (a.speed - 190) / 90, .25, 1); // rendement décroissant
     }
+    // --- Nitro : réserve bornée, vidée par le boost, rechargée au vol calme.
+    // Le burst (kick à l'appui) décroît vite ; la flamme suit le boost réel.
+    const nitroBefore = this.nitro;
+    if (boosting) this.nitro = Math.max(0, this.nitro - dt * this.nitroDrain);
+    else this.nitro = Math.min(1, this.nitro + dt * this.nitroRegen * (a.stall < .2 ? 1 : .3));
+    this.nitroSpent += (nitroBefore - this.nitro);
+    const nitroEdge = boosting && !this.nitroPrev;
+    this.nitroPrev = boosting;
+    if (nitroEdge) this.nitroBurst = 1;
+    else this.nitroBurst = Math.max(0, this.nitroBurst - dt * 2.6);
+    // Flamme : montée sèche à l'allumage (0,05 s), retombée avec le boost (0,3 s).
+    const flameTarget = boosting ? .72 + .28 * clamp(this.nitro, 0, 1) : 0;
+    this.nitroFlame = lerp(this.nitroFlame ?? 0, flameTarget,
+      1 - Math.exp(-dt / (flameTarget > this.nitroFlame ? .05 : .3)));
+    a.flame = this.nitroFlame;
+    a.nitroKick = this.nitroBurst;
     a.speed = clamp(a.speed + accel * dt, 36, 262);
-    // Flou hélice : poussée non linéaire (throttle^1.35) + vitesse + boost,
-    // plafonné pour ne jamais « geler » visuellement à pleine charge.
+    // Flou hélice : poussée non linéaire (throttle^1.35) + vitesse + boost +
+    // flamme de nitro ; plafonné pour ne jamais geler visuellement.
     this.propSpeed = Math.round(21 + Math.pow(clamp(a.throttle, 0, 1), 1.35) * 30
-      + clamp(this.fovSpeedSmooth, 0, 1.3) * 22 + clamp(a.boost || 0, 0, 1) * 16);
+      + clamp(this.fovSpeedSmooth, 0, 1.6) * 22 + clamp(a.boost || 0, 0, 1) * 16
+      + (this.nitroFlame ?? 0) * 20 + (this.nitroBurst ?? 0) * 14);
     a.propellerSpeed = this.propSpeed;
     // Flou d'hélice normalisé 0→1 : opacité du disque rotor lue directement,
     // plus de re-dérivation côté rendu (23 rad/s → 0, 81 rad/s → 1).
     a.propBlur = clamp((this.propSpeed - 23) / 58, 0, 1);
-    // Secousse cockpit : turbulence + décrochage + poussée, lissée (tau 0,12 s)
-    // et plafonnée — l'image tremble au rythme du grain de la matière d'air.
+    // Secousse cockpit : turbulence + décrochage + poussée + nitro burst +
+    // tonneau, lissée (tau 0,12 s) et plafonnée — l'image tremble au rythme du
+    // grain de la matière d'air. 0 = stable, 1,8 = secoué à fond.
     const shakeTarget = clamp(turb * 1.6 + a.stall * 1.1 + a.boost * .35
-      + Math.max(0, fovSpeedN - .6) * .4, 0, 1.6);
+      + Math.max(0, fovSpeedN - .6) * .4 + (this.nitroBurst ?? 0) * .45
+      + (this.barrelProgress ?? 0) * .3, 0, 1.8);
     this.cockpitShake = lerp(this.cockpitShake ?? 0, shakeTarget, 1 - Math.exp(-dt / .12));
     a.cockpitShake = this.cockpitShake;
     a.energy = clamp(a.energy - dt * (1.05 + Math.abs(input.turn) * .55 + Math.max(0, a.pitch) * .7), 0, 100);
 
     // --- Décrochage : seuil qui monte avec le facteur de charge et le cabré.
     // Avertissement avant la perte de portance ; récupération en piquant.
+    const prevStall = a.stall; // repère pour la reprise de décrochage
     a.stallSpeed = 74 * Math.sqrt(load) * (1 + Math.max(0, a.pitch) * .38);
     const margin = a.speed / a.stallSpeed;
     a.stallWarning = margin < 1.14;
@@ -369,6 +439,13 @@ export class Sortie {
       this.message = `DÉCROCHAGE · ${Math.round(a.speed * 1.26)} — PIQUE`;
       this.messageAge = 0;
       this.stallWarnCooldown = 3;
+    }
+    // Reprise du cabré : quand le décrochage cède, le pilote a gagné — flash de
+    // reprise et filet de nitro, geste récompensé et visible.
+    if (prevStall > .3 && a.stall < .08) {
+      this.recoverFlash = Math.max(this.recoverFlash ?? 0, .6);
+      this.lastStunt = 'REPRISE';
+      this.nitro = Math.min(1, this.nitro + .2);
     }
 
     // Condensation des ailes : basse pression sous l'aile en virage serré
@@ -412,6 +489,22 @@ export class Sortie {
     // l'appareil la rejoint avec retard (pas de téléportation latérale).
     const driftTau = clamp(150 / Math.max(60, a.speed), .65, 1.9);
     const slip = clamp(-a.yawRate * a.speed * .035, -6, 6); // dérapage en virage
+    a.slip = slip;
+    // Dérapage (DÉRAPAGE) : un dérapage soutenu dans le canyon vaut un
+    // frôlement à combo, relançant la nitro et comptant dans le bestCombo.
+    const derapTarget = clamp(Math.abs(slip) / 3.0, 0, 1);
+    this.derapage = lerp(this.derapage ?? 0, derapTarget, 1 - Math.exp(-dt / .12));
+    if (this.derapage > .5 && this.clearance < 17 && this.nearMissCooldown === 0
+        && a.speed > 140 && this.impactCooldown === 0 && a.stall < .3) {
+      this.derapageChain = this.nearMissTimer > 0 ? this.derapageChain + 1 : 1;
+      const chainD = Math.min(5, this.derapageChain);
+      const reward = Math.round((36 + this.derapage * 28 + clamp((a.speed - 140) / 100, 0, 1) * 20) * (1 + (chainD - 1) * .3));
+      this.score += reward; this.nitro = Math.min(1, this.nitro + .2);
+      this.nearMisses++; this.nearMissTimer = 5; this.eventFlash = .45;
+      this.lastStunt = 'DÉRAPAGE'; this.recoverFlash = .25;
+      this.message = `DÉRAPAGE ${chainD > 1 ? `×${chainD} ` : ''}· +${reward}`;
+      this.messageAge = 0;
+    } else { this.derapageChain = 0; }
     a.driftX = lerp(a.driftX, this.windX + slip, 1 - Math.exp(-dt / driftTau));
     a.driftZ = lerp(a.driftZ, this.windZ, 1 - Math.exp(-dt / driftTau));
 
@@ -686,6 +779,18 @@ export class Sortie {
       wingVaporLength: +(a.wingVaporLength ?? 0).toFixed(1),
       shake: +(this.cockpitShake ?? 0).toFixed(2),
       fovVitesse: this.fovVitesse ?? 0,
+      nitro: Math.round((this.nitro ?? 1) * 100),
+      nitroFlame: Math.round((this.nitroFlame ?? 0) * 100),
+      nitroBurst: Math.round((this.nitroBurst ?? 0) * 100),
+      nitroSpent: +(this.nitroSpent ?? 0).toFixed(2),
+      barrelRolls: this.barrelRolls ?? 0,
+      barrelProgress: Math.round((this.barrelProgress ?? 0) * 100),
+      cameraRoll: +(this.cameraRoll ?? 0).toFixed(2),
+      derapage: Math.round((this.derapage ?? 0) * 100),
+      slip: +(a.slip ?? 0).toFixed(2),
+      lastStunt: this.lastStunt || '',
+      stuntT: +(this.stuntT ?? 0).toFixed(2),
+      recoverFlash: Math.round((this.recoverFlash ?? 0) * 100),
       condensationAile: Math.round((a.wingCondensation ?? 0) * 100),
       propSpeed: this.propSpeed ?? 23,
       rings: this.ringsTaken,
