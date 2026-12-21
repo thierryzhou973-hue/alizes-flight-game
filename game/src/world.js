@@ -103,6 +103,16 @@ export function centerDX(z) {
     + Math.cos(z * .0031 + 1.4) * .0248 + Math.cos(z * .0019 + .6) * .0266;
 }
 
+// Pinch-gate factor (deterministic): narrowest at z = z0 + 575 m, depth
+// `depthScale * sector.pinch` (default 1, like channelHalfWidth's old .55 base).
+// Clamped 0..1. Single source of truth for the squeeze shared by
+// channelHalfWidth, windAt and the feedback cues.
+export function pinchAt(z, depthScale = 1) {
+  const sector = SECTORS[sectorIndexAt(z)];
+  const gatePhase = (z % 1150) - 575;
+  return clamp(Math.exp(-(gatePhase * gatePhase) / (2 * 150 * 150)) * (.55 + depthScale * sector.pinch), 0, 1);
+}
+
 // Narrow, breathing canyon: wide bowls squeeze into pinch gates (~every 1150 m,
 // deeper in later sectors). Edges sit at centerX +/- channelHalfWidth/2, so the
 // flyable slot is ~76-124 m across instead of the old ~86-158 m (integrator
@@ -111,8 +121,7 @@ export function channelHalfWidth(z) {
   const sector = SECTORS[sectorIndexAt(z)];
   const base = 106 - sectorIndexAt(z) * 4;
   const wave = Math.sin(z * .0016 + 2.1) * 13 + Math.sin(z * .0042) * 6 + Math.sin(z * .00053 + .9) * 7;
-  const gatePhase = (z % 1150) - 575;
-  const gate = Math.exp(-(gatePhase * gatePhase) / (2 * 150 * 150)) * 30 * (.55 + sector.pinch);
+  const gate = Math.exp(-(((z % 1150) - 575) ** 2) / (2 * 150 * 150)) * 30 * (.55 + sector.pinch);
   const slot = Math.exp(-Math.pow((z % 2900) - 2100, 2) / (2 * 260 * 260)) * 10;
   return clamp(base + wave - gate - slot, 76, 124);
 }
@@ -189,8 +198,8 @@ export function mistAt(z) {
 export function windAt(z, time = 0) {
   const sector = SECTORS[sectorIndexAt(z)];
   const gust = .55 + .45 * Math.sin(time * .35 + z * .0011) + .35 * (fbm(z * .002, time * .05) - .5);
-  const gatePhase = (z % 1150) - 575;
-  const venturi = 1 + Math.exp(-(gatePhase * gatePhase) / (2 * 150 * 150)) * .8;
+  // Venturi squeeze follows the canonical pinch curve: deepest at the 1150 m gate centres.
+  const venturi = 1 + pinchAt(z, .8);
   const strength = sector.wind * gust * venturi;
   return {
     x: Math.sin(z * .0013 + time * .22) * strength,
@@ -290,14 +299,16 @@ export function feedbackAt(z) {
   let pillarCues = 0;
   let archCues = 0;
   for (const o of near) {
+    // Arch obstacles cover the central line by construction (deterministic
+    // archAt cells keep the span inside the channel width), so they are never
+    // blamed on the centreline; they just add overhead arch cues.
     if (o.type === 'arch') { archCues++; continue; }
     const clearance = Math.abs(o.x - centerX(z)) - o.radius;
     const pressure = clamp(1 - clearance / Math.max(1, half), 0, 1);
     if (pressure > worstPressure) worstPressure = pressure;
     if (o.type === 'pillar') pillarCues++;
   }
-  const gatePhase = (z % 1150) - 575;
-  const pinchCue = Math.exp(-(gatePhase * gatePhase) / (2 * 150 * 150)) * (.55 + sector.pinch);
+  const pinchCue = pinchAt(z);
   const arch = archAt(z);
   const archCue = arch ? clamp(arch.span / Math.max(1, channelHalfWidth(z)), 0, 1) : 0;
   let urgency = clamp(worstPressure * .55 + pinchCue * .2 + archCue * .25, 0, 1);
