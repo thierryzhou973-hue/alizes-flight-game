@@ -50,20 +50,20 @@ export function installVisualOverhaul({
   }
   resize();
   change(renderer, 'toneMapping', T.ACESFilmicToneMapping);
-  change(renderer, 'toneMappingExposure', 1.62);
+  change(renderer, 'toneMappingExposure', 1.76);
   if (renderer && 'outputColorSpace' in renderer) change(renderer, 'outputColorSpace', T.SRGBColorSpace);
   change(renderer?.shadowMap, 'enabled', true);
   change(renderer?.shadowMap, 'type', T.BasicShadowMap);
-  // Ciel crepuscule film : arriere-plan plum profond, brouillard brun-violet dore.
-  change(scene, 'background', new T.Color(0x140b24));
-  change(scene, 'fog', new T.FogExp2(0x7a4534, 0.0019));
+  // Ciel crepuscule film : arriere-plan encre violette pres noire, brouillard brun-ambre dense.
+  change(scene, 'background', new T.Color(0x0c0816));
+  change(scene, 'fog', new T.FogExp2(0x6b3a28, 0.0022));
   scene.traverse(o => {
     if (o.isAmbientLight || o.isHemisphereLight || o.isDirectionalLight) {
       change(o, 'intensity', o.intensity * 0.55);
     }
   });
-  add(scene, new T.HemisphereLight(0xffd2a0, 0x5a2c14, 1.25));
-  const sun = add(scene, new T.DirectionalLight(0xffd9a8, 5.8));
+  add(scene, new T.HemisphereLight(0xffd9c0, 0x5c3418, 1.45));
+  const sun = add(scene, new T.DirectionalLight(0xffe2b8, 6.5));
   add(scene, sun.target);
   sun.castShadow = false;
   sun.shadow.mapSize.set(1024, 1024);
@@ -81,41 +81,54 @@ export function installVisualOverhaul({
 // la brume volumique et la poussiere doree (plus jamais de direction en dur).
   const sunDirVec = new T.Vector3(26, 4, -192).normalize();
 
-  // Vague 192 — AAA CIEL VIVANT: oiseaux en V, montgolfieres lointaines,
-  // anneaux dorees autour du soleil bas, nuages volumetriques, brume doree.
+  // Vague 212 — AAA CIEL VIVANT: 42 oiseaux en V (6 formations de 7 : chef de file,
+  // 5 abattants + un remplaçant), battement d'ailes, profondeur de plan, V qui se
+  // ferme et s'ouvre ; montgolfieres lointaines doubles avec bruloir clignotant.
   const birds = [];
-  const birdCorridors = [];
-  for (let i = 0; i < 5; i++) {
-    birdCorridors.push({
-      angle: 0.35 + i * 0.72,
-      depth: 110 + i * 78,
-      side: i % 2 ? 1 : -1,
+  const birdFormations = [];
+  for (let f = 0; f < 6; f++) {
+    birdFormations.push({
+      angle: 0.28 + f * 0.66,
+      depth: 90 + f * 95,
+      side: f % 2 ? 1 : -1,
+      phase: f * 2.1,
     });
   }
-  for (let i = 0; i < 22; i++) {
-    const c = birdCorridors[i % birdCorridors.length];
+  const BIRDS_PER_FORMATION = 7;
+  for (let i = 0; i < 6 * BIRDS_PER_FORMATION; i++) {
+    const f = (i / BIRDS_PER_FORMATION) | 0;
+    const c = birdFormations[f];
+    const slot = i % BIRDS_PER_FORMATION;
+    const leader = slot === 0;
+    const offSide = leader ? 0 : ((slot - 3) * 8.0 + c.side * 6.0);
     const group = new T.Group();
-    const wingNeg = mesh(group, new T.ConeGeometry(0.3, 2.2, 4), new T.MeshBasicMaterial({ color: 0x1b1118, toneMapped: false, side: T.DoubleSide }));
+    const body = mesh(group, new T.SphereGeometry(0.55, 10, 8), new T.MeshBasicMaterial({ color: leader ? 0x3a2410 : 0x241208, toneMapped: false, side: T.DoubleSide }));
+    body.scale.set(1.0, 0.55, 1.15);
+    const wingNeg = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x1c1008, toneMapped: false, side: T.DoubleSide }));
     wingNeg.rotation.x = -Math.PI / 2;
-    wingNeg.position.set(-0.34, 0, 0);
-    const wingPos = mesh(group, new T.ConeGeometry(0.3, 2.2, 4), new T.MeshBasicMaterial({ color: 0x1b1118, toneMapped: false, side: T.DoubleSide }));
+    wingNeg.position.set(-0.36, -0.15, 0);
+    const wingPos = mesh(group, new T.ConeGeometry(0.32, 2.6, 4), new T.MeshBasicMaterial({ color: 0x1c1008, toneMapped: false, side: T.DoubleSide }));
     wingPos.rotation.x = Math.PI / 2;
-    wingPos.position.set(0.34, 0, 0);
-    group.position.set(c.side * 16, 12 + (i % 5) * 6, c.depth);
-    group.userData = { vx: c.side * 0.5, vz: -0.8 - (i % 4) * 0.18, phase: i * 1.7, amp: 2.2 + (i % 3) };
+    wingPos.position.set(0.36, -0.15, 0);
+    group.position.set(c.side * (8 + Math.abs(offSide) * 0.15), 10 + slot * 1.4 + (leader ? 3 : 0), c.depth);
+    group.userData = { vx: c.side * 0.42, vz: -0.95 - (slot % 4) * 0.12, phase: i * 1.31, slot, leader, amp: leader ? 3.4 : 2.0 + (slot % 3) * 0.6 };
     birds.push(group);
     add(scene, group);
   }
 
   const balloons = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 14; i++) {
     const g = new T.Group();
-    const envelope = mesh(g, new T.SphereGeometry(3.6, 10, 7), new T.MeshBasicMaterial({ color: 0xc2521f, transparent: true, opacity: 0.82, side: T.DoubleSide, toneMapped: false }));
-    envelope.scale.set(1, 1.45, 0.9);
+    const envelope = mesh(g, new T.SphereGeometry(3.2 + (i % 4) * 0.6, 12, 9), new T.MeshBasicMaterial({ color: [0xc2521f, 0xb03a14, 0x8c3210, 0xa83c14][i % 4], transparent: true, opacity: 0.8, side: T.DoubleSide, toneMapped: false }));
+    envelope.scale.set(1, 1.5, 0.85);
     const basket = mesh(g, new T.BoxGeometry(0.9, 0.7, 0.9), new T.MeshBasicMaterial({ color: 0x3a2416, toneMapped: false }));
-    basket.position.y = -3.2;
-    g.position.set((i - 3) * 32, 18 + (i % 4) * 7, -300 - i * 52);
-    g.userData = { vx: 0.28 + (i % 3) * 0.06, dir: i % 2 ? 1 : -1, phase: i * 2.3, rise: 0.05 + (i % 3) * 0.02 };
+    basket.position.y = -3.4;
+    // Bruloir lointain : petit disque orange clignotant sous chaque panier
+    const flame = mesh(g, new T.ConeGeometry(0.5, 1.0, 5), new T.MeshBasicMaterial({ color: 0xff8a2a, emissive: 0xffaa44, toneMapped: false, transparent: true, opacity: 0.85 }));
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -3.7;
+    g.userData = { vx: 0.24 + (i % 4) * 0.05, dir: i % 2 ? 1 : -1, phase: i * 2.1, rise: 0.05 + (i % 3) * 0.02, spin: 0.12 + (i % 3) * 0.06 };
+    g.userData.flame = flame;
     balloons.push(g);
     add(scene, g);
   }
@@ -152,8 +165,17 @@ export function installVisualOverhaul({
       c=mix(c,vec3(0.030,0.020,0.085),smoothstep(0.80,1.0,h));
       // Couronne basse soleil + lueur doree sous horizon
       c+=vec3(1.0,0.66,0.30)*pow(sd,2.0)*exp(-abs(h+0.03)*26.0)*0.13;
-      // Rideau aurora turbulent en haute altitude
+      // Trois rides d'aurora : basse (chaudes), moyenne (violet fonce), haute (epaisse)
       c+=vec3(0.45,0.10,0.38)*smoothstep(0.74,0.96,h)*fbm(dir.xz*2.2-clockSec*0.008)*0.5;
+      c+=vec3(0.55,0.20,0.44)*smoothstep(0.40,0.66,h)*fbm(dir.xz*1.0-clockSec*0.006)*0.30*smoothstep(0.26,0.5,h)*(1.0-smoothstep(0.66,0.95,h));
+      // Rayons crepusculaires : traits de lumiere du soleil basse traversant les nuages
+      float shafts=0.0;
+      for(int s=0;s<10;s++){
+        float ang=s*0.6283185+clockSec*0.012+fbm(dir.xz*3.0+clockSec*0.0041)*1.05;
+        float sa=abs(atan(dir.x,dir.z)-ang);
+        shafts+=exp(-pow(sa*8.5,2.0))*pow(sd,3.0)*smoothstep(0.16,0.55,fbm(dir.xz*2.4-clockSec*0.005));
+      }
+      c+=vec3(1.0,0.68,0.34)*shafts*0.10;
       // Nuages basse strate chaude, god-ray pow(sd,18) entre les nuages
       vec2 cp=dir.xz/(abs(h)+0.16);
       float cl=fbm(cp*1.25+vec2(clockSec*0.006,clockSec*0.002));
@@ -161,12 +183,19 @@ export function installVisualOverhaul({
       vec3 cloud=mix(vec3(0.88,0.38,0.20),vec3(1.10,0.64,0.36),pow(sd,18.0)*0.9+exp(-h*6.0)*0.35);
       cloud*=0.75+0.5*fbm(cp*3.4-clockSec*0.004);
       c=mix(c,cloud,cmask*0.85);
-      // Deuxieme strate de nuages plus a haute altitude (violet-magenta)
+      // Deuxieme strate de nuages plus a haute altitude (violet-magenta) avec deformation de domaine
       vec2 cp2 = dir.xz / (max(h - 0.28, 0.06));
-      float cl2 = fbm(cp2 * 1.6 - clockSec * 0.003);
+      vec2 w2 = cp2 + vec2(fbm(cp2*2.0-clockSec*0.004), fbm(cp2*2.0+clockSec*0.002))*0.5;
+      float cl2 = fbm(w2 * 1.6 - clockSec * 0.003);
       float cmask2=smoothstep(0.5,0.75,cl2)*smoothstep(0.28,0.55,h)*(1.0-smoothstep(0.62,0.9,h));
       vec3 cloud2=mix(vec3(0.22,0.08,0.30),vec3(0.95,0.42,0.70),pow(sd,2.0)*0.7+0.30);
       c=mix(c,cloud2,cmask2*0.55);
+      // Stratus intermediaire epaisse et doree, volumetrique basse strate
+      vec2 cp3 = dir.xz / (abs(h-0.13)+0.12);
+      float cl3=fbm(cp3*2.2+vec2(clockSec*0.005,clockSec*0.0014));
+      float cmask3=smoothstep(0.44,0.70,cl3)*smoothstep(0.05,0.15,h)*(1.0-smoothstep(0.34,0.72,h));
+      vec3 cloud3=mix(vec3(0.85,0.40,0.22),vec3(1.05,0.60,0.36),pow(sd,14.0)*0.6+exp(-h*4.0)*0.3);
+      c=mix(c,cloud3,cmask3*0.7);
       // Rideau aurora en haute strate, plus epais et turbulent
       c+=vec3(0.40,0.16,0.30)*smoothstep(0.72,0.97,h)*fbm(dir.xz*1.8-clockSec*0.012)*0.4;
       // Etoiles au zénith, teintes chaudes, eteintes près du soleil
@@ -174,13 +203,25 @@ export function installVisualOverhaul({
       float star=step(0.997,hash(cell.xy+cell.z*17.0));
       c+=vec3(1.0,0.80,0.55)*star*smoothstep(0.22,0.6,h)*(1.0-pow(sd,4.0))
          *(0.55+0.45*sin(clockSec*2.0+hash(cell.yz)*40.0));
-      // Soleil bas : disque doux, couronne fine, flare crepusculaire subtil
+      // Soleil bas : disque doux, couronne fine, anneaux incandescentes autour du soleil, flare crepusculaire
       float d=length(dir-sunDir);
-      c+=vec3(1.05,0.86,0.50)*(1.0-smoothstep(0.028,0.034,d))*1.5;
-      c+=vec3(1.0,0.94,0.70)*exp(-9.0*d)*1.05;
+      c+=vec3(1.05,0.86,0.50)*(1.0-smoothstep(0.028,0.034,d))*1.7;
+      c+=vec3(1.0,0.94,0.70)*exp(-9.0*d)*1.1;
       float fd=length(dir-sunDir);
+      float chromaRing=exp(-pow((fd*14.0-0.6),2.0));
+      c+=vec3(1.0,0.30,0.08)*chromaRing*0.18;
+      c+=vec3(0.30,0.55,1.0)*exp(-pow(fd*16.0-0.8,2.0))*0.07;
+      float spikes=0.0;
+      for(int s=0;s<8;s++){
+        float ang=s*0.7853981+clockSec*0.05;
+        float sa=abs(atan(dir.x,dir.z)-ang);
+        spikes+=exp(-pow(sa*22.0,2.0))*(1.0-smoothstep(0.9,1.03,abs(dir.y-sunDir.y)));
+      }
+      c+=vec3(1.0,0.82,0.48)*spikes*(0.55+0.45*sin(clockSec*0.9))*0.22;
       c+=vec3(1.0,0.74,0.36)*exp(-pow(fd*30.0,2.0))*0.11;
-      c+=vec3(0.55,0.24,0.70)*exp(-pow(fd*16.0-1.0,2.0)*2.2)*0.05;
+      // Anneaux incandescentes autour du soleil bas : disques chauds rapproches
+      float ringA=exp(-pow((length(dir-sunDir)*640.0-1.0),2.0));
+      c+=vec3(1.0,0.78,0.40)*ringA*0.55*(0.85+0.15*sin(clockSec*1.6));
       c+=vec3(1.0,0.45,0.12)*exp(-abs(dir.y-sunDir.y)*95.0)*exp(-abs(dir.x-sunDir.x)*3.0)*0.10;
       // Dither anti-banding
       c+=(hash(st*vec2(1920.0,1080.0))-0.5)*0.006;
@@ -216,6 +257,9 @@ export function installVisualOverhaul({
       // Grain film 24 i/s
       float n=fract(52.982*fract(dot(st*res,vec2(0.06711,0.005837))+floor(clockSec*24.0)*0.037));
       col+=vec3((n-0.5)*0.035/max(a,0.05));
+      // Respiration du bord dore du cadre au crepuscule (soleil qui se lève)
+      float breath=sin(clockSec*0.7);
+      a+=breath*0.03;
       gl_FragColor=vec4(col,clamp(a,0.0,0.92));
     }`, true);
 
@@ -313,17 +357,32 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     glow.scale.setScalar(1.4*r);
     b.getCenter(glow.position);
     // Anneau incandescent large et plus faible autour du porte : lecture de loin
+    // Triple anneau incandescent autour du porte : aureole diffuse large (lisibles de loin),
+    // halo radial du glow, puis corona fine scintillante.
+    const aureole = mesh(o, quad, keep(new T.ShaderMaterial({
+      uniforms:{clockSec:time}, transparent:true, depthWrite:false, side:T.DoubleSide,
+      blending:T.AdditiveBlending, toneMapped:false, fog:false,
+      vertexShader: `varying vec2 st; void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
+        vec2 q=st-0.5; float rad=length(q)*4.4; float d=abs(rad-1.0);
+        float ang=atan(q.y,q.x);
+        float arc=0.55+0.45*sin(ang*4.5+clockSec*2.2)+0.25*sin(ang*11.0-clockSec*4.0);
+        vec3 c=vec3(1.0,0.64,0.26)*(0.55*exp(-2.0*d)+0.85*exp(-8.0*d))*arc*(0.9+0.1*sin(clockSec*1.7));
+        c+=vec3(1.0,0.94,0.78)*exp(-pow((rad-0.86)*12.0,2.0))*0.30*arc;
+        gl_FragColor=vec4(c,0.36);
+      }` })));
+    aureole.scale.setScalar(4.6*r);
     const corona = mesh(o, quad, keep(new T.ShaderMaterial({
       uniforms:{clockSec:time}, transparent:true, depthWrite:false, side:T.DoubleSide,
       blending:T.AdditiveBlending, toneMapped:false, fog:false,
       vertexShader: `varying vec2 st; void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
       fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
         vec2 q=st-0.5; float rad=length(q)*3.0; float d=abs(rad-1.0);
-        float arc=0.6+0.4*sin(atan(q.y,q.x)*5.0+clockSec*3.2);
-        vec3 c=vec3(1.0,0.55,0.14)*(0.45*exp(-3.5*d)+0.7*exp(-12.0*d))*arc;
-        gl_FragColor=vec4(c,0.32);
+        float arc=0.6+0.4*sin(atan(q.y,q.x)*5.0+clockSec*3.2)+0.35*sin(atan(q.y,q.x)*11.0+clockSec*5.0);
+        vec3 c=vec3(1.0,0.60,0.12)*(0.5*exp(-2.6*d)+0.75*exp(-11.0*d))*arc*(0.92+0.08*sin(clockSec*2.0));
+        gl_FragColor=vec4(c,0.34);
       }` })));
-    corona.scale.setScalar(2.5*r);
+    corona.scale.setScalar(3.0*r);
     corona.position.copy(glow.position);
     if (s.x < s.z && s.x < s.y) corona.rotation.y = Math.PI/2;
     else if (s.y < s.z) corona.rotation.x = Math.PI/2;
@@ -403,7 +462,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
   }
 
   const dust = keep(new T.BufferGeometry());
-  const seeds = new Float32Array(1500*3);
+  const seeds = new Float32Array(2200*3);
   for (let i=0; i<seeds.length; i++) seeds[i] = Math.random()*100;
   dust.setAttribute('position', new T.BufferAttribute(seeds, 3));
   const sparks = add(scene, new T.Points(dust, keep(new T.ShaderMaterial({
@@ -457,7 +516,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     mistBanks.push(bank);
   }
 
-  // Brume doree (brouillard brune-dore): voiles gold chauds, independants du prune-amber des mistBanks.
+  // Brume doree orcin-champagne (brouillard brune-dore plus lumineux): 10 voiles gold plus larges et plus rapides, independants des voiles prune des mistBanks.
   const goldMistBanks = [];
   const goldMistMat = keep(new T.ShaderMaterial({
     uniforms: { clockSec: time }, transparent: true, depthWrite: false, fog: false,
@@ -469,22 +528,22 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
       void main(){
-        vec2 q=st*vec2(3.0,1.4)+wp.xz*0.013+vec2(clockSec*0.014,0.0);
+        vec2 q=st*vec2(3.0,1.4)+wp.xz*0.013+vec2(clockSec*0.021,0.0);
         float n=noise(q)*0.55+noise(q*2.3-clockSec*0.01)*0.30+noise(q*5.1)*0.15;
         float edge=smoothstep(0.0,0.32,st.x)*smoothstep(1.0,0.68,st.x)
                   *smoothstep(0.0,0.42,st.y)*smoothstep(1.0,0.55,st.y);
-        float a=smoothstep(0.40,0.86,n)*edge*edge*0.16;
-        vec3 c=mix(vec3(0.22,0.08,0.03),vec3(1.10,0.66,0.30),pow(st.y,1.6)*0.9);
+        float a=smoothstep(0.40,0.86,n)*edge*edge*0.20;
+        vec3 c=mix(vec3(0.12,0.05,0.02),vec3(1.18,0.72,0.38),pow(st.y,1.6)*1.0);
         gl_FragColor=vec4(c,a);
       }`
   }));
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     const bank = mesh(scene, quad, goldMistMat);
     const seed = Math.sin(i * 211.7 + 7.3) * 43758.5453, frac = seed - Math.floor(seed);
-    bank.scale.set(80 + frac * 90, 2 + frac * 22, 1);
+    bank.scale.set(100 + frac * 120, 2 + frac * 28, 1);
     bank.renderOrder = 4;
     bank.frustumCulled = false;
-    bank.userData = { dx: (frac - 0.5) * 90, y: 3 + frac * 22, ahead: 100 + i * 30 + frac * 18, init: false };
+    bank.userData = { dx: (frac - 0.5) * 120, y: 4 + frac * 28, ahead: 150 + i * 36 + frac * 22, init: false };
     goldMistBanks.push(bank);
   }
 
@@ -499,7 +558,7 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(tmp.set(26, 4, -192));
     if (prop) prop.rotation.z += step*49;
-    gold.emissiveIntensity = 17.0 + Math.sin(time.value*1.8)*2.0;
+    gold.emissiveIntensity = 17.0 + Math.sin(time.value*1.9)*2.6 + Math.sin(time.value*3.4)*1.1;
     for (const bank of mistBanks) {
       const u = bank.userData;
       if (!u.init || bank.position.z > focus.z + 30 || bank.position.z < focus.z - 320) {
@@ -520,19 +579,24 @@ fragmentShader: `varying vec2 st; uniform float clockSec; void main(){
       const u = b.userData;
       b.position.x += u.vx * step * 90;
       b.position.z += u.vz * step * 90;
-      b.position.y += Math.sin(time.value * 0.7 + u.phase) * step * 2.0;
-      b.rotation.y = Math.sin(time.value * 0.5 + u.phase) * 0.6;
-      if (b.children[0]) b.children[0].rotation.x = Math.sin(time.value * 10 + u.phase) * 0.5;
-      if (b.children[1]) b.children[1].rotation.x = -Math.sin(time.value * 10 + u.phase) * 0.5;
-      if (b.position.z > focus.z + 200) b.position.z = focus.z - (Math.abs(u.phase) % 100 + 60);
+      b.position.y += Math.sin(time.value * 0.7 + u.phase) * step * u.amp;
+      // La V se ferme puis s'ouvre au rythme du couloir
+      const spread = 1.0 + Math.sin(time.value * 0.55 + u.phase) * 0.35;
+      b.rotation.y = Math.sin(time.value * 0.5 + u.phase) * 0.6 * spread;
+      const beat = Math.sin(time.value * 16 + u.phase);
+      if (b.children[0]) b.children[0].rotation.x = beat * 0.9;
+      if (b.children[1]) b.children[1].rotation.x = -beat * 0.9;
+      if (b.position.z > focus.z + 230) b.position.z = focus.z - (Math.abs(u.phase) % 95 + 55);
     }
     for (const g of balloons) {
       const u = g.userData;
       g.position.x += u.dir * u.vx * step * 90;
       g.position.z += -u.vx * step * 90;
       g.position.y += u.rise * step * 90 + Math.sin(time.value * 0.4 + u.phase) * step * 1.5;
-      g.rotation.y = Math.sin(time.value * 0.3 + u.phase) * 0.2;
-      if (g.position.z < focus.z - 600) g.position.z = focus.z + Math.abs(u.phase % 8) * 40;
+      g.rotation.y = Math.sin(time.value * 0.3 + u.phase) * 0.2 + u.spin * time.value;
+      const fl = g.userData.flame;
+      if (fl && fl.material) fl.material.emissiveIntensity = 0.8 + Math.sin(time.value * 8.5 + u.phase) * 0.5;
+      if (g.position.z < focus.z - 650) g.position.z = focus.z + Math.abs(u.phase % 9) * 42;
     }
     for (let i=0; i<trails.length; i++) {
       const t = trails[i];
