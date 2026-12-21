@@ -239,7 +239,7 @@ export function installVisualOverhaul({
       // Rayons crepusculaires : traits de lumiere du soleil basse traversant les nuages
       float shafts=0.0;
       for(int s=0;s<10;s++){
-        float ang=s*0.6283185+clockSec*0.012+fbm(dir.xz*3.0+clockSec*0.0041)*1.05;
+        float ang=float(s)*0.6283185+clockSec*0.012+fbm(dir.xz*3.0+clockSec*0.0041)*1.05;
         float sa=abs(atan(dir.x,dir.z)-ang);
         shafts+=exp(-pow(sa*8.5,2.0))*pow(sd,3.0)*smoothstep(0.16,0.55,fbm(dir.xz*2.4-clockSec*0.005));
       }
@@ -283,7 +283,7 @@ export function installVisualOverhaul({
       c+=vec3(0.30,0.55,1.0)*exp(-pow(fd*18.0-0.9,2.0))*0.09;
       float spikes=0.0;
       for(int s=0;s<12;s++){
-        float ang=s*0.5235988+clockSec*0.05;
+        float ang=float(s)*0.5235988+clockSec*0.05;
         float sa=abs(atan(dir.x,dir.z)-ang);
         spikes+=exp(-pow(sa*20.0,2.0))*(1.0-smoothstep(0.9,1.05,abs(dir.y-sunDir.y)));
       }
