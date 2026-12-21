@@ -307,6 +307,10 @@ export class Sortie {
     // devient lisible comme au cinéma (aile enfoncée, horizon penché).
     this.bankPose = lerp(this.bankPose ?? 0, a.roll, 1 - Math.exp(-dt / .12));
 
+    // Courbe FOV pilotée par la vitesse : vue serrée bas vitesse, vue large
+    // à pleine vitesse — lue dans le HUD et la caméra orbitale.
+    const fovSpeedN = clamp((a.speed - 100) / 132, 0, 1.3);
+
     // --- Tonneau : roulis de tonneau déclenché à la touche TONNEAU (Maj / RT /
     // 2e doigt) ou au boost, chaque roulement enregistre dans barrelRolls,
     // relance le nitro et ne déforme jamais la portance (cameraRoll ≠ roll).
@@ -363,6 +367,7 @@ export class Sortie {
     // ajoute du carburant perdu en vitesse — gameplay dur juste.
     const induced = 1 + (load - 1) * 1.15 + Math.max(0, a.pitch) * .55 + a.stall * 2.05;
     const rampedSpeed = (level.speed ?? 1) + this.difficulty * .1 + this.elapsed / 1200;
+    const boosting = input.boost && a.energy > 4 && this.nitro > 0.02;
     // Courbe FOV pilotée par la vitesse : vue serrée bas vitesse, vue large
     // à pleine vitesse, ouverte encore plus par le nitro.
     const nitroFov = boosting ? .55 : 0;
@@ -377,7 +382,6 @@ export class Sortie {
     let accel = a.throttle * 56 * rampedSpeed
       - .00172 * a.speed * a.speed * induced
       - Math.sin(a.pitch) * 63;
-    const boosting = input.boost && a.energy > 4 && this.nitro > 0.02;
     a.boost = boosting ? 1 : Math.max(0, a.boost - dt * 2.2);
     if (boosting) {
       a.energy = Math.max(0, a.energy - dt * (7 + a.stall * 5));
