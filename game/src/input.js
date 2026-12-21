@@ -6,9 +6,10 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const expo = (v, power = 1.28) => Math.sign(v) * Math.pow(Math.abs(clamp(v, -1, 1)), power);
 
 // Retours tactiles par action (pattern vibrate native), glyphes d'affichage, couleurs de flash.
-const HAPTIC = { touch: [12, 24, 12], start: 22, restart: [40, 30, 40], pause: 14, mute: 10, next: 12, wheel: 6, gamepad: 16 };
-const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PAUSE', mute: 'SON', next: 'SUIVANT', help: 'AIDE', wheel: 'MOLETTE', gamepad: 'PAD' };
-const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)' };
+const HAPTIC = { touch: [12, 24, 12], start: 22, restart: [40, 30, 40], pause: 14, mute: 10, next: 12, wheel: 6, gamepad: 16, boost: [34, 44, 18], tonneau: [48, 56, 26] };
+const GLYPHS = { touch: 'TOUCH', start: 'ENTREE/SPACE', restart: 'R', pause: 'PAUSE', mute: 'SON', next: 'SUIVANT', help: 'AIDE', wheel: 'MOLETTE', gamepad: 'PAD', boost: 'BOOST', tonneau: 'TONNEAU' };
+const FLASH_COLORS = { touch: 'rgba(120,210,255,.9)', start: 'rgba(233,154,88,.92)', restart: 'rgba(240,246,231,.9)', pause: 'rgba(233,154,88,.8)', mute: 'rgba(140,190,255,.85)', next: 'rgba(180,255,190,.85)', help: 'rgba(200,150,255,.85)', wheel: 'rgba(120,210,255,.75)', boost: 'rgba(255,176,64,.96)', tonneau: 'rgba(110,230,255,.96)' };
+const HELP_TEXT = "AIDE ALIZES - CONTROLES (physique)\nAZERTY (ZQSD): ZQ volant, ZQSD gaz, molette proportionnelle au gaz\nQWERTY (WASD+fleches): meme commandes sur les positions physiques\nVOLANT: un doigt sur le stick tactile flottant, retour immediate au premier contact\nBOOST impulsion: appui court sur Maj (ShiftLeft/ShiftRight) OU bouton RT manette OU second doigt tactile - flash dore + vibration 34-44-18\nTONNEAU nitro tank: maintenir Maj / deux doigts / RT maintenu - bloom cyan et large, 48-56-26\nMolette souris: gaz proportionnel avec decroissance douce sur ~0.5s\nManette: axes + LB, START/RT declencheurs visibles\nClavier H: affiche ce registre; R relance, P pause, M son, N suivant";
 // Courbe analogique CONTINUE (plus de zone morte plate) : g(mag) = (1 - exp(-mag/s)) / (1 - e^(-1/s)),
 // s = clamp(dz, 0.02, 0.3). g(0)=0 et g(1)=1, dérivée continue partout => chaque impulsion tactile
 // (stick), manette (axes) ou clavier (ZQSD/WASD/flèches) répond dès la première magnitude :
@@ -65,6 +66,18 @@ export class FlightInput {
     this._flashTimer = null;
     this.onAction = () => {};
     this.bind();
+    // --- CONTROLES BOOST / TONNEAU ---
+    this.shiftCodes = new Set();
+    this.tankTouch = false;
+    this._padTank = false;
+    this._prevBoostState = false;
+    this._prevTankState = false;
+    this.boostPresses = 0;
+    this.tankPresses = 0;
+    this.maxBoostHoldMs = 0;
+    this._holdAcc = 0;
+    this.helpText = '';
+    this.usedGlyphs = new Set();
   }
 
   bind() {
@@ -73,6 +86,13 @@ export class FlightInput {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
       if (!event.repeat && !this.keys.has(key)) {
         if (key === 'enter' || key === ' ') this.actOn('start', GLYPHS.start);
+        if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+          if (!event.repeat && !this.shiftCodes.has(event.code)) {
+            this.shiftCodes.add(event.code);
+            this.boostPresses++;
+            this.actOn('boost', GLYPHS.boost);
+          }
+        }
         if (key === 'r') this.actOn('restart', GLYPHS.restart);
         if (key === 'p' || key === 'escape') this.actOn('pause', GLYPHS.pause);
         if (key === 'm') this.actOn('mute', GLYPHS.mute);
@@ -90,7 +110,9 @@ export class FlightInput {
     });
     const reset = () => {
       this.keys.clear(); this.codes.clear(); this.pointers.clear();
-      this.stick.active = false; this.touchBoost = false; this.touchPulse = 0;
+      this.stick.active = false; this.touchBoost = false; this.tankTouch = false;
+      this.shiftCodes.clear(); this._padTank = false; this._prevBoostState = false;
+      this._prevTankState = false; this.touchPulse = 0;
       this.detectedLayout = 'none'; this.layoutGlyphs = [];
       this.actionFlash = { kind: '', glyph: '', t: 0 };
       this._prevKb = { turn: 0, pitch: 0 };
@@ -116,7 +138,11 @@ export class FlightInput {
         this.actOn('touch', GLYPHS.touch);
         if (event.pointerType === 'touch' && navigator.vibrate) navigator.vibrate(HAPTIC.touch);
       } else {
-        this.touchBoost = true; // second doigt maintenu = boost
+        // second doigt maintenu = TONNEAU (nitro tank soutenu)
+        this.tankTouch = true;
+        this.tankPresses++;
+        this.actOn('tonneau', GLYPHS.tonneau);
+        if (navigator.vibrate) navigator.vibrate(HAPTIC.tonneau);
       }
     });
     window.addEventListener('pointermove', (event) => {
@@ -139,6 +165,7 @@ export class FlightInput {
         this.stick.active = false; this.stick.x = 0; this.stick.y = 0;
         this.canvas.classList.remove('dragging');
       }
+      if (pointer.role === 'boost') { this.tankTouch = false; this._prevTankState = false; }
       this.touchBoost = [...this.pointers.values()].some((p) => p.role === 'boost');
     };
     window.addEventListener('pointerup', releasePointer);
@@ -165,10 +192,16 @@ export class FlightInput {
   // Feedback joueur immediate: action declenchee -> glyphes/haptique/glow du canvas.
   actOn(action, glyph) {
     this.onAction(action);
+    if (action === 'help') { this.helpText = HELP_TEXT; }
     this.flashAction(action, glyph);
   }
 
+  _registerGlyph(action) {
+    if (action) this.usedGlyphs.add(action);
+  }
+
   flashAction(action, glyph) {
+    this._registerGlyph(action);
     this.actionFlash = { kind: action, glyph: glyph || GLYPHS[action] || '', t: performance.now() };
     if (navigator.vibrate) navigator.vibrate(HAPTIC[action] || 8);
     this._pulseGlow(action);
@@ -177,12 +210,19 @@ export class FlightInput {
   _pulseGlow(action) {
     const c = FLASH_COLORS[action] || 'rgba(233,154,88,.85)';
     if (!this._prevGlow) this._prevGlow = this.canvas.style.boxShadow || '';
-    this.canvas.style.boxShadow = `0 0 0 2px ${c}, 0 0 32px 5px ${c}`;
+    const isTank = action === 'tonneau';
+    const isBoost = action === 'boost';
+    this.canvas.classList.toggle('boost-active', isBoost);
+    this.canvas.classList.toggle('tank-active', isTank);
+    const spread = isTank ? 13 : isBoost ? 9 : 2;
+    const blur = isTank ? 58 : isBoost ? 44 : 32;
+    this.canvas.style.boxShadow = `0 0 0 ${spread}px ${c}, 0 0 ${blur}px ${Math.round(blur * 0.6)}px ${c}`;
     clearTimeout(this._flashTimer);
     this._flashTimer = setTimeout(() => {
       this.canvas.style.boxShadow = this._prevGlow;
       this._prevGlow = '';
-    }, 420);
+      this.canvas.classList.remove('boost-active', 'tank-active');
+    }, isTank ? 640 : isBoost ? 560 : 420);
   }
 
   gamepadAxes() {
@@ -196,12 +236,15 @@ export class FlightInput {
         if (wasDown && !this.padButtons.has(i)) this.actOn(action, glyph);
         if (wasDown) this.padButtons.add(i); else this.padButtons.delete(i);
       };
-      edge(9, 'pause', GLYPHS.pause); edge(0, 'start', GLYPHS.start); edge(3, 'restart', GLYPHS.restart);
+      edge(9, 'pause', GLYPHS.pause); edge(0, 'start', GLYPHS.start); edge(3, 'restart', GLYPHS.restart); edge(5, 'boost', GLYPHS.boost);
+      const tankNow = pressed(5);
+      if (tankNow && !this._padTank) { this._padTank = true; this.tankPresses++; this.actOn('tonneau', GLYPHS.tonneau); }
+      if (!tankNow) this._padTank = false;
       const throttle = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
-      if (x || y || throttle || pressed(0) || pressed(2)) this.source = 'gamepad';
-      return { turn: expo(x, 1.35), pitch: expo(-y, 1.35), throttle, boost: pressed(0) || pressed(2) };
+      if (x || y || throttle || pressed(0) || pressed(2) || tankNow) this.source = 'gamepad';
+      return { turn: expo(x, 1.35), pitch: expo(-y, 1.35), throttle, boost: pressed(0) || pressed(2), tank: tankNow };
     }
-    return { turn: 0, pitch: 0, throttle: 0, boost: false };
+    return { turn: 0, pitch: 0, throttle: 0, boost: false, tank: false };
   }
 
   sample(dt = 1 / 60) {
@@ -228,18 +271,38 @@ export class FlightInput {
     this.touchPulse *= Math.exp(-dt * 5.5);
     if (this.touchPulse < 1e-3) this.touchPulse = 0;
 
+    const shiftNow = this.shiftCodes.size > 0;
+    const tankNow = shiftNow || this.tankTouch || !!pad.tank;
+    const boostTriggers = this.keys.has(' ') || this.keys.has('e') || shiftNow || this.tankTouch || !!pad.boost || !!pad.tank;
+    const boostEdge = boostTriggers && !this._prevBoostState;
+    this._prevBoostState = boostTriggers;
+    if (boostEdge) this.boostPresses++;
+    if (tankNow && !this._prevTankState) this.tankPresses++;
+    this._prevTankState = tankNow;
+    const nitroNow = boostTriggers || tankNow;
+    if (nitroNow) { this._holdAcc += dt * 1000; this.maxBoostHoldMs = Math.max(this.maxBoostHoldMs, this._holdAcc); } else { this._holdAcc = 0; }
     const throttleKeys = (this.keys.has('shift') ? 1 : 0) - (this.keys.has('control') ? 1 : 0);
     return {
       turn: clamp(expo(this.turnAxis, 1.22) + this.stickTurn + pad.turn, -1, 1),
       pitch: clamp(expo(this.pitchAxis, 1.22) + pad.pitch, -1, 1),
       mousePitch: clamp(this.mousePitch, -.55, .55),
       throttle: clamp(throttleKeys + this.wheelThrottle + pad.throttle, -1.8, 1.8),
-      boost: this.keys.has(' ') || this.keys.has('e') || this.touchBoost || pad.boost,
+      boost: boostTriggers,
+      boostEdge,
+      tonneau: tankNow,
       record: this.keys.has('r'),
       stick: { ...this.stick, intensity: stickMag, pulse: this.touchPulse },
       source: this.source,
       layout: this.detectedLayout,
       actionFlash: { ...this.actionFlash },
+      help: this.helpText,
+      diag: {
+        boostPresses: this.boostPresses,
+        tankPresses: this.tankPresses,
+        boostEdgeCount: this.boostPresses,
+        maxBoostHoldMs: Math.round(this.maxBoostHoldMs),
+        glyphs: [...this.usedGlyphs].sort(),
+      },
     };
   }
 
