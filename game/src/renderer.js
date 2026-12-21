@@ -14,8 +14,8 @@ const WALL_STEP = 14;
 const WORLD_STEP = 22;
 const TRAIL_POINTS = 72;
 const SPEED_STREAKS = 150;
-const DUST_POINTS = 560;
-const SPARK_POINTS = 128;
+const DUST_POINTS = 780;
+const SPARK_POINTS = 190;
 // Canevas procéduraux cinéma : plus de pixels source pour des strates nettes
 // en gros plan 1280x720 (1536 -> 2048 paroi, 1024 -> 2048 normale, 512 -> 1536 sol).
 const ROCK_TEX_SIZE = 2048;
@@ -26,16 +26,19 @@ const FUSELAGE_GRAIN_SIZE = 2600;
 
 // Parois monumentales : 24 colonnes de strates (+85 %) contre 13, crêtes de
 // 26 marches de plus (max 1422 m contre 604 m) pour des marches lisibles en gros plan.
-const WALL_COLUMNS = [0, .018, .036, .052, .068, .086, .102, .124, .148, .176, .208, .248, .288, .336, .388, .442, .498, .556, .616, .678, .742, .812, .886, 1];
-const WALL_LIFT = [-18, 4, 14, 28, 46, 68, 94, 126, 164, 208, 258, 314, 376, 444, 518, 598, 684, 764, 862, 954, 1058, 1168, 1290, 1422];
+const WALL_COLUMNS = [0, .014, .028, .042, .058, .074, .091, .109, .128, .148, .170, .193, .218, .244, .272, .302, .333, .366, .401, .438, .476, .516, .557, .600, .644, .690, .737, 1];
+const WALL_LIFT = [-18, 4, 14, 28, 44, 62, 82, 104, 128, 154, 182, 212, 244, 278, 314, 352, 392, 434, 478, 524, 572, 622, 674, 728, 784, 842, 902, 1422];
 
 // Set-pieces monumentaux positionnees a des z fixes du canyon (deterministes).
-const ARCH_Z = [1900, 4100, 6200, 8200, 10400, 12700];
-const RUIN_ARCH_Z = [4600, 11600];
+const ARCH_Z = [1900, 4100, 6200, 8200, 10400, 12700, 14300];
+const RUIN_ARCH_Z = [4600, 11600, 14600];
 const BRIDGE_Z = 7200;
+const BRIDGE_Z_LOW = 3900;
 const WATERFALL_Z = 10450;
-const VILLAGE_Z = [2700, 6400, 9900, 11900, 13600, 15400];
-const GODRAY_COUNT = 24;
+const FOUNTAIN_Z = [5600, 12300];
+const CAVERN_MOUTHS = [3300, 12900];
+const VILLAGE_Z = [2700, 6400, 8500, 9900, 11900, 13600, 15400];
+const GODRAY_COUNT = 32;
 
 function colorFromHex(hex) {
   return globalThis.THREE ? new globalThis.THREE.Color(hex) : null;
@@ -71,8 +74,8 @@ function paintRockTexture(ctx, size) {
   // Strates croisées monumentales : chaque bande suit une sinusoïde propre
   // (aucune ligne droite ni rayure plate), relief rasant et épais d'un mètre
   // à six : les crêtes hautes capturent la lumière du coucher de soleil rasant.
-  // 240 bandes (+80 %) pour une paroi de canyon en relief cinématographique.
-  for (let band = 0; band < 240; band++) {
+  // 300 bandes (+125 %) pour une paroi de canyon en relief cinématographique.
+  for (let band = 0; band < 300; band++) {
     const y0 = hash2(band, 71) * size;
     const h = .8 + hash2(band, 73) * (3 + hash2(band, 79) * 15);
     const amp = 2 + hash2(band, 83) * 9;
@@ -106,7 +109,7 @@ function paintRockTexture(ctx, size) {
   }
   // Vernis rocheux rasant : coulées de strates émergées, dorées sur leurs
 // crêtes supérieures, évasées vers le bas vers l'ombre du canyon.
-  for (let i = 0; i < 78; i++) {
+  for (let i = 0; i < 104; i++) {
     const x = hash2(i, 127) * size;
     const w = 4 + hash2(i, 131) * 22;
     const len = size * (.25 + hash2(i, 137) * .8);
@@ -123,18 +126,18 @@ function paintRockTexture(ctx, size) {
     ctx.closePath();
     ctx.fill();
   }
-  // Grain minéral rocheux : 40000 particules de poussière et micro-fissures,
-  // flecks chaudes sur les zones éclairées rasantes (+28 % de densité).
-  for (let i = 0; i < 40000; i++) {
+  // Grain minéral rocheux : 52000 particules de poussière et micro-fissures,
+  // flecks chaudes sur les zones éclairées rasantes (+64 % de densité).
+  for (let i = 0; i < 52000; i++) {
     const x = hash2(i, 149) * size;
     const y = hash2(i, 151) * size;
     const r = .3 + hash2(i, 157) * 2.4;
     ctx.fillStyle = hash2(i, 163) > .48 ? 'rgba(255,220,170,.13)' : (hash2(i, 169) > .58 ? 'rgba(255,240,210,.10)' : 'rgba(58,34,24,.16)');
     ctx.fillRect(x, y, r, r * .7);
   }
-  // Fissures verticales ramifiées : 115 fissures sinueuses avec deux branches
+  // Fissures verticales ramifiées : 145 fissures sinueuses avec deux branches
   // à 40 % des places, la roche craquelée sous le soleil doré.
-  for (let i = 0; i < 115; i++) {
+  for (let i = 0; i < 145; i++) {
     let x = hash2(i, 167) * size;
     ctx.strokeStyle = `rgba(40,24,20,${.12 + hash2(i, 173) * .2})`;
     ctx.lineWidth = .6 + hash2(i, 179) * 1.8;
@@ -386,12 +389,13 @@ function paintDecalTexture(ctx, size) {
 }
 
 // Sections du fuselage du heros (reprenant createPlaneGeometry pour rivets).
-// 14 sections au lieu de 12 : plus de rivets et de relief en gros plan.
+// 18 sections au lieu de 14 : plus de rivets et de relief en gros plan.
 const PLANE_SECTIONS = [
   [-4.95, .045, .07], [-4.6, .18, .23], [-4.15, .34, .38], [-3.55, .48, .5],
   [-2.6, .54, .58], [-1.25, .58, .62], [-0.55, .565, .61], [0.25, .575, .615],
-  [0.95, .545, .585], [1.30, .52, .555], [1.55, .52, .55], [2.75, .46, .5], [3.65, .39, .45],
-  [4.22, .27, .33], [4.55, .12, .16],
+  [0.95, .545, .585], [1.30, .52, .555], [1.55, .52, .55], [2.75, .46, .5],
+  [3.65, .39, .45], [3.95, .42, .44], [4.15, .38, .42], [4.22, .27, .33],
+  [4.55, .12, .16], [4.95, .26, .31], [5.35, .10, .14],
 ];
 const FUSELAGE_RIVETS = PLANE_SECTIONS.length * 12;
 
@@ -508,10 +512,10 @@ export class CanyonRenderer {
       this.renderer.setSize(this.width, this.height, false);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            this.renderer.toneMappingExposure = 1.30;
+            this.renderer.toneMappingExposure = 1.45;
       this._exposureBase = this.renderer.toneMappingExposure;
-      this._sunBaseIntensity = 5.8;
-      this._hemiBaseIntensity = 0.82;
+      this._sunBaseIntensity = 5.6;
+      this._hemiBaseIntensity = 0.92;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.scene = new THREE.Scene();
@@ -726,7 +730,7 @@ export class CanyonRenderer {
     this.hemi = new THREE.HemisphereLight(0x5d7f9e, 0x2a1611, .82);
     this._hemiBaseIntensity = this.hemi.intensity;
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffa95e, 4.6);
+    this.sun = new THREE.DirectionalLight(0xffa95e, 5.6);
     this._sunBaseIntensity = this.sun.intensity;
     this.sun.castShadow = true;
     // Carte d'ombre du soleil 2048 -> 4096 px (ombres rasantes cinématographiques).
@@ -747,6 +751,12 @@ export class CanyonRenderer {
     this.goldRim = new THREE.DirectionalLight(0xffb06a, 2.4);
     this.goldRim.castShadow = false;
     this.scene.add(this.goldRim);
+    // Couronne solaire rasante : anneau d'or éclatant autour du soleil de crépuscule.
+    const sunCorona = new THREE.Mesh(new THREE.TorusGeometry(150, 1.8, 8, 48), this.ringGoldMaterial);
+    sunCorona.rotation.x = Math.PI / 2;
+    sunCorona.renderOrder = -12;
+    this.scene.add(sunCorona);
+    this.sunCorona = sunCorona;
     this._rimBaseIntensity = this.goldRim.intensity;
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -927,7 +937,7 @@ export class CanyonRenderer {
     this.scene.add(ribbon);
     // Bosselé de galets sur la bande de sel : chaque pierre bosselée capte la lumière rasante,
     // la nappe de sel ne reste plus une lame lisse mais un relief traversé de cailloux.
-    const SALT_GRAVEL = 140;
+    const SALT_GRAVEL = 210;
     const pebbleGeometry = new THREE.BoxGeometry(0.7, 0.7, 0.7);
     const gravel = new THREE.InstancedMesh(pebbleGeometry, this.rockMaterial, SALT_GRAVEL);
     const matSalt = new THREE.Matrix4();
@@ -957,7 +967,7 @@ export class CanyonRenderer {
   _buildWorldDetail() {
     const THREE = globalThis.THREE;
     const boulderGeometry = new THREE.DodecahedronGeometry(1, 0);
-    this.boulders = new THREE.InstancedMesh(boulderGeometry, this.rockMaterial, 430);
+    this.boulders = new THREE.InstancedMesh(boulderGeometry, this.rockMaterial, 560);
     this.boulders.name = 'canyonBoulders';
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
@@ -983,7 +993,7 @@ export class CanyonRenderer {
     this.scene.add(this.boulders);
 
     const mesaGeometry = new THREE.CylinderGeometry(.42, 1, 1, 7, 3);
-    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 130);
+    this.mesas = new THREE.InstancedMesh(mesaGeometry, this.mesaMaterial, 180);
     this.mesas.name = 'backgroundMesas';
     for (let i = 0; i < 100; i++) {
       const z = 500 + hash2(i, 401) * 14500;
@@ -1013,7 +1023,7 @@ export class CanyonRenderer {
       spirePos.setZ(i, spirePos.getZ(i) * bulge);
     }
     spireGeometry.computeVertexNormals();
-    this.spires = new THREE.InstancedMesh(spireGeometry, this.rockMaterial, 290);
+    this.spires = new THREE.InstancedMesh(spireGeometry, this.rockMaterial, 380);
     this.spires.name = 'canyonSpires';
     for (let i = 0; i < 290; i++) {
       const z = 180 + hash2(i, 503) * 15100;
@@ -1043,9 +1053,13 @@ export class CanyonRenderer {
     this._villageLights = [];
     this._lanternLights = [];
     this._waterSpray = null;
+    this._fountainPoints = [];
     this._buildGiantArches();
     this._buildSuspendedBridge();
+    this._buildSecondBridge();
+    this._buildCavernMouths();
     this._buildWaterfallCascade();
+    this._buildFountainCascade();
     this._buildTroglodyteVillage();
     this._buildGodRays();
   }
@@ -1134,10 +1148,10 @@ export class CanyonRenderer {
         : [canyonRightEdge(z) + 3, deckY + h + 6, z];
       addBeam(group, anchor, [x, deckY + 6, z], 0.05, this.goldMaterial);
     }
-    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 160);
+    const deckInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.16, 1), this.goldMaterial, 220);
     const dummy = new THREE.Object3D();
-    const plankLen = (zR - zL) / 160;
-    for (let i = 0; i < 160; i++) {
+    const plankLen = (zR - zL) / 220;
+    for (let i = 0; i < 220; i++) {
       const x = zL + plankLen * (i + 0.5);
       dummy.position.set(x, deckY + Math.sin(i * 0.55 + hash2(i, 7301) * 6) * 0.6, z);
       dummy.scale.set(plankLen, 1, 1);
@@ -1154,8 +1168,8 @@ export class CanyonRenderer {
       rail.position.set(railX, deckY + 0.5, z);
       group.add(rail);
     }
-    // Lanternes dorees le long du pont (14 au lieu de 10, +40 % de lumieres au pont suspendu)
-    for (let i = 0; i < 14; i++) {
+    // Lanternes dorees le long du pont (20 au lieu de 10, +100 % de lumieres au pont suspendu)
+    for (let i = 0; i < 20; i++) {
       const x = zL + plankLen * (i + 0.5);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 6), this.copperMaterial);
       post.position.set(x, deckY - 0.55, z);
@@ -1169,6 +1183,100 @@ export class CanyonRenderer {
     }
         this.scene.add(group);
     this._setPieceGroups.push(group);
+  }
+
+  _buildSecondBridge() {
+    const THREE = globalThis.THREE;
+    const z = BRIDGE_Z_LOW;
+    const group = new THREE.Group(); group.name = 'suspendedBridgeLow';
+    const left = canyonLeftEdge(z) + 12;
+    const right = canyonRightEdge(z) - 12;
+    const deckY = floorY(z) + 20;
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? left : right;
+      const h = 65 + hash2(Math.floor(z / 19) + side * 701, 7301) * 30;
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 4.2, h, 8), this.copperMaterial);
+      pylon.position.set(x, floorY(z) + h / 2, z);
+      pylon.castShadow = true;
+      group.add(pylon);
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), this.goldMaterial);
+      cap.position.set(x, floorY(z) + h + 2, z);
+      group.add(cap);
+      addBeam(group, side < 0 ? [left - 2, deckY + h + 4, z] : [right + 2, deckY + h + 4, z], [x, deckY + 4, z], 0.045, this.goldMaterial);
+    }
+    const lowDeck = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.13, 1), this.goldMaterial, 100);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 100; i++) {
+      const x = left + ((right - left) / 100) * (i + 0.5);
+      dummy.position.set(x, deckY + Math.sin(i * 0.7) * .25, z);
+      dummy.scale.set((right - left) / 100, 1, 1);
+      dummy.updateMatrix();
+      lowDeck.setMatrixAt(i, dummy.matrix);
+    }
+    lowDeck.instanceMatrix.needsUpdate = true;
+    group.add(lowDeck);
+    // Lanternes de bas-pont : dix points d'or sur le pont inférieur.
+    for (let i = 0; i < 10; i++) {
+      const x = left + ((right - left) / 9) * i;
+      const lamp = new THREE.PointLight(0xffd596, 0.8, 18, 2); lamp.position.set(x, deckY + 0.35, z);
+      this._lanternLights.push({ light: lamp, phase: i / 10 * TAU });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.0, 6), this.copperMaterial);
+      post.position.set(x, deckY - 0.5, z);
+      group.add(post); group.add(lamp);
+    }
+    this.scene.add(group);
+    this._setPieceGroups.push(group);
+  }
+
+  _buildCavernMouths() {
+    const THREE = globalThis.THREE;
+    for (const zc of CAVERN_MOUTHS) {
+      const cx = centerX(zc);
+      const cw = channelHalfWidth(zc);
+      const group = new THREE.Group(); group.name = 'cavernMouth';
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? canyonLeftEdge(zc) : canyonRightEdge(zc);
+        const baseX = edge + side * (cw * 0.45 - 4);
+        const depth = 9 + hash2(Math.floor(zc / 97) + side * 5, 7501) * 7;
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(cw * 0.9, depth + 6, cw * 0.8), this.caveMaterial);
+        mouth.position.set(baseX, floorY(zc) + depth / 2, zc);
+        mouth.frustumCulled = false;
+        const pl = new THREE.PointLight(0xffb15c, 1.0, 18, 2); pl.position.copy(mouth.position);
+        this._villageLights.push({ light: pl, base: 1.0, phase: hash2(Math.floor(zc / 11), 8501) * TAU });
+        group.add(mouth); group.add(pl);
+      }
+      this.scene.add(group); this._setPieceGroups.push(group);
+    }
+  }
+
+  _buildFountainCascade() {
+    const THREE = globalThis.THREE;
+    for (const zf of FOUNTAIN_Z) {
+      const left = canyonLeftEdge(zf) + 12;
+      const right = canyonRightEdge(zf) - 12;
+      const width = right - left;
+      const dropTopY = floorY(zf) + 230;
+      const poolY = floorY(zf) + 4;
+      const cascade = new THREE.Mesh(new THREE.PlaneGeometry(width, dropTopY - poolY + 12), this.waterfallMaterial);
+      cascade.rotation.x = -Math.PI / 2;
+      cascade.position.set((left + right) / 2, (dropTopY + poolY) / 2, zf - 10);
+      cascade.frustumCulled = false; cascade.renderOrder = 2;
+      this.waterfallMaterial.uniforms.cascadeH.value = dropTopY - poolY + 12;
+      this.scene.add(cascade);
+      const N = 500;
+      const positions = new Float32Array(N * 3);
+      const speeds = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        positions[i*3] = left + hash2(i, 7901) * width;
+        positions[i*3+1] = dropTopY + 6 + hash2(i, 7903) * 14;
+        positions[i*3+2] = zf + (hash2(i, 7905) - 0.5) * 60;
+        speeds[i] = 5 + hash2(i, 7907) * 7;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfe6ff, size: .4, transparent:true, opacity:.42, depthWrite:false, blending: THREE.AdditiveBlending }));
+      pts.frustumCulled = false; this._fountainPoints.push(pts); this.scene.add(pts);
+    }
   }
 
   _buildWaterfallCascade() {
@@ -1223,7 +1331,7 @@ export class CanyonRenderer {
       const edge = side < 0 ? canyonLeftEdge(z) : canyonRightEdge(z);
       const baseX = edge + side * (cw * 0.5 - 10);
       const village = new THREE.Group(); village.name = 'troglodyteVillage';
-      for (let c = 0; c < 9; c++) {
+      for (let c = 0; c < 12; c++) {
         const caveW = 7 + hash2(c + i * 31, 8101) * 6;
         const caveH = 8 + hash2(c + i * 31, 8103) * 6;
         const cave = new THREE.Mesh(new THREE.BoxGeometry(caveW, caveH, caveH * 0.7), this.caveMaterial);
@@ -1233,8 +1341,8 @@ export class CanyonRenderer {
         this._villageLights.push({ light: pl, base: 1.4, phase: hash2(c + i, 8109) * TAU });
         village.add(pl);
       }
-      // Troglodyte huts: 4 cabanes sombres avec lucarnes lumineuses
-      for (let h = 0; h < 4; h++) {
+      // Troglodyte huts: 6 cabanes sombres avec lucarnes lumineuses
+      for (let h = 0; h < 6; h++) {
         const hx = baseX + (h - 1) * 16 + (hash2(h, 8111) - 0.5) * 8;
         const hut = new THREE.Mesh(new THREE.BoxGeometry(9 + hash2(h, 8113), 6 + hash2(h, 8115), 8 + hash2(h, 8117)), this.rockMaterial);
         hut.position.set(hx, floorY(z) + 3, z + hash2(h, 8119) * 10);
@@ -1260,9 +1368,9 @@ export class CanyonRenderer {
     const sd = new THREE.Vector3(26, 4, -192).normalize();
     const azimuth = Math.atan2(sd.x, sd.z);
       for (let i = 0; i < GODRAY_COUNT; i++) {
-      const geo = new THREE.BoxGeometry(300 + hash2(i, 8001) * 200, 56, 0.8);
+      const geo = new THREE.BoxGeometry(380 + hash2(i, 8001) * 260, 76, 0.9);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: 0xffe6c2, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false,
+        color: 0xffd9a0, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false,
       }));
       mesh.rotation.y = azimuth;
       mesh.frustumCulled = false;
@@ -1325,6 +1433,14 @@ export class CanyonRenderer {
     belly.rotation.x = Math.PI / 2;
     belly.position.set(0, -.42, .2);
     hero.add(belly);
+    // Skids de cale : bouchons métalliques sous le ventre du heros pour une silhouette réelle.
+    for (const sx of [-1.3, 1.3]) {
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(1.5, .06, .42), this.copperMaterial);
+      skid.position.set(sx, -.42, -.28);
+      hero.add(skid);
+      const skidLight = new THREE.PointLight(0xffa060, .7, 16, 2); skidLight.position.set(sx, -.52, -.2);
+      hero.add(skidLight);
+    }
 
     const cowling = new THREE.Mesh(new THREE.CylinderGeometry(.53, .47, .9, 28, 3, true), this.copperMaterial);
     cowling.name = 'heroCowling';
@@ -1336,6 +1452,13 @@ export class CanyonRenderer {
     cowlRing.name = 'cowlRing';
     cowlRing.position.set(0, .06, 4.08);
     hero.add(cowlRing);
+    // Bouchons d'admission du moteur : doubles bouchons cuivrés sur les deux bouts du cowl.
+    for (const side of [-1, 1]) {
+      const intake = new THREE.Mesh(new THREE.CylinderGeometry(.07, .11, .55, 8), this.darkMaterial);
+      intake.rotation.x = Math.PI / 2;
+      intake.position.set(side * .36, -.02, 3.5);
+      hero.add(intake);
+    }
     for (let i = 0; i < 7; i++) {
       const a = i / 7 * TAU;
       const head = new THREE.Mesh(new THREE.CylinderGeometry(.075, .085, .26, 8), this.darkMaterial);
@@ -1391,6 +1514,16 @@ export class CanyonRenderer {
     canopyFrame.rotation.x = Math.PI / 2;
     canopyFrame.position.set(0, .65, .6);
     hero.add(canopyFrame);
+    // Tableau d'instruments rasant : cinq cadrans dorés sous la verrière.
+    for (let g3 = 0; g3 < 5; g3++) {
+      const gauge = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .34, 8), this.copperMaterial);
+      gauge.rotation.z = Math.PI / 2;
+      gauge.position.set(-1.05 + g3 * .525, -.32, 1.55);
+      hero.add(gauge);
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(.38, .01, .01), this.goldMaterial);
+      needle.position.set(-1.05 + g3 * .525, -.31, 1.55);
+      hero.add(needle);
+    }
     const pilot = new THREE.Mesh(new THREE.SphereGeometry(.26, 14, 10), this.darkMaterial);
     pilot.name = 'heroPilot';
     pilot.position.set(0, .47, .56);
@@ -1448,7 +1581,7 @@ export class CanyonRenderer {
       this.exhaustFlames.push(flame);
     }
 
-    // Rivets brodes sur le fuselage du heros : 168 rivets (14 sections x 12), une bague a chaque section.
+    // Rivets brodes sur le fuselage du heros : 216 rivets (18 sections x 12), une bague a chaque section.
     const rivetGeometry = new THREE.SphereGeometry(.022, 5, 4);
     for (const [z, rx, ry] of PLANE_SECTIONS) {
       for (let v = 0; v < 12; v++) {
@@ -1468,15 +1601,15 @@ export class CanyonRenderer {
     const prop = new THREE.Group();
     prop.name = 'propeller';
     prop.position.set(0, .06, 4.48);
-    const spinner = new THREE.Mesh(new THREE.ConeGeometry(.2, .72, 18), this.goldMaterial);
+    const spinner = new THREE.Mesh(new THREE.ConeGeometry(.28, 1.0, 26), this.goldMaterial);
     spinner.name = 'spinner';
     spinner.rotation.x = Math.PI / 2;
     spinner.position.z = .29;
     prop.add(spinner);
-    // Cinq pales (contre deux) : hélice héros plus dense, lue en rotation.
-    for (let i = 0; i < 5; i++) {
+    // Sept pales pétrissées : hélice héros plus dense, lue en rotation avec twist.
+    for (let i = 0; i < 7; i++) {
       const blade = new THREE.Group();
-      blade.rotation.z = i * (TAU / 5);
+      blade.rotation.z = i * (TAU / 7) + i * .14;
       const paddle = new THREE.Mesh(new THREE.BoxGeometry(.09, 2.15, .26), this.darkMaterial);
       paddle.position.y = .95;
       paddle.rotation.y = .24;
